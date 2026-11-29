@@ -839,7 +839,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
       </div>
       <div class="legend"><span><i class="dot" style="background:var(--ch)"></i>ST Chenchu</span><span><i class="dot" style="background:var(--la)"></i>ST Lambada</span><span><i class="dot sq" style="border-color:#c77dff"></i>RoFR 2011 boundary</span><span><i class="dot sq" style="border-color:#ffd400"></i>RoFR 2019 boundary</span><span><i class="dot sq" style="border-color:#ff5722"></i>RoFR 2023 boundary</span><span><i class="dot sq" style="border-color:#00e5ff"></i>Compartment boundary (Reserve Forest)</span><span>Point size grows with area. Click a point or boundary for details. Layer button (top right) switches imagery and turns points / boundaries on or off; ⛶ for full screen.</span></div>
       <div class="hist noprint" id="histBox">
-        <label>Historical imagery<select id="histSrc"><option value="">Off (current imagery)</option><option value="wb">Esri Wayback archive (2014 → today, sharp)</option><option value="ls1990">Landsat 5 · 1989–1992 (30 m)</option><option value="ls1973">Landsat 1 · 27 Feb 1973 (60 m, false colour)</option></select></label>
+        <label>Historical imagery<select id="histSrc"><option value="">Off (current imagery)</option><option value="carto">Cartosat map (2005–2007, 2.5 m)</option><option value="wb">Esri Wayback archive (2014 → today, sharp)</option><option value="ls1990">Landsat 5 · 1989–1992 (30 m)</option><option value="ls1973">Landsat 1 · 27 Feb 1973 (60 m, false colour)</option></select></label>
         <label id="histWbL" hidden>Archive release<select id="histWb"></select></label>
                 <label id="histOpL" hidden>Opacity <input type="range" id="histOp" min="0" max="100" value="100"></label>
         <span class="note" id="histNote"></span>
@@ -3886,6 +3886,9 @@ function setHist(){if(histL){map.removeLayer(histL);histL=null}
   if(src==='wb'){const id=$('histWb').value,d=$('histWb').selectedOptions[0]?.textContent||'';
     histL=L.tileLayer(`https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`,{pane:'hist',maxZoom:20,maxNativeZoom:19,opacity:op,attribution:'Esri World Imagery Wayback'});
     $('histNote').textContent=`Showing Esri archive as published on ${d.replace(/ \(.*\)/,'')}. Photos in a release may have been taken earlier than its date. Use the opacity slider to compare with today's imagery.`}
+  else if(src==='carto'){histL=L.tileLayer('cartosat/{z}/{x}/{y}.webp',{pane:'hist',minZoom:0,maxZoom:20,minNativeZoom:9,maxNativeZoom:15,bounds:L.latLngBounds([[15.76,77.76],[17.11,79.48]]),opacity:op,attribution:'Cartosat-1 (ISRO/NRSC)'});
+    $('histNote').textContent='Cartosat-1 black & white imagery, 29 scenes taken Nov 2005 – Apr 2007, merged into one layer. Use the opacity slider to compare with today.';
+    if(!map.getBounds().intersects(histL.options.bounds)||map.getZoom()<9)map.fitBounds(histL.options.bounds)}
   else if(LS[src]){const o=LS[src];histL=new LandsatLayer('',{pane:'hist',svc:o.svc,ids:o.ids,rf:o.rf,maxZoom:20,maxNativeZoom:o.max,opacity:op,attribution:'Landsat (USGS/NASA) via Esri'});
     $('histNote').textContent=o.note+' Use the opacity slider to compare with today.';if(map.getZoom()>o.max+2)map.setZoom(o.max+1)}
   else $('histNote').textContent='';
