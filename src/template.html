@@ -177,7 +177,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
       </div>
       <div class="legend"><span><i class="dot" style="background:var(--ch)"></i>ST Chenchu</span><span><i class="dot" style="background:var(--la)"></i>ST Lambada</span><span><i class="dot sq" style="border-color:#c77dff"></i>RoFR 2011 boundary</span><span><i class="dot sq" style="border-color:#ffd400"></i>RoFR 2019 boundary</span><span><i class="dot sq" style="border-color:#ff5722"></i>RoFR 2023 boundary</span><span><i class="dot sq" style="border-color:#00e5ff"></i>Circle FBL boundary</span><span>Point size grows with area. Click a point or boundary for details. Layer button (top right) switches imagery and turns points / boundaries on or off; ⛶ for full screen.</span></div>
       <div class="hist noprint" id="histBox">
-        <label>Historical imagery<select id="histSrc"><option value="">Off (current imagery)</option><option value="wb">Esri Wayback archive (2014 → today, sharp)</option><option value="modis">NASA MODIS daily (2000 → today, 250 m, coarse)</option></select></label>
+        <label>Historical imagery<select id="histSrc"><option value="">Off (current imagery)</option><option value="wb">Esri Wayback archive (2014 → today, sharp)</option><option value="ls2004">Landsat 7 · 22 Nov 2004 (15 m, west part striped)</option><option value="ls2001">Landsat 7 · Feb/Oct 2001 (15 m)</option><option value="ls1990">Landsat 5 · 1989–1992 (30 m)</option><option value="ls1973">Landsat 1 · 27 Feb 1973 (60 m, false colour)</option><option value="modis">NASA MODIS daily (2000 → today, 250 m, very coarse)</option></select></label>
         <label id="histWbL" hidden>Archive release<select id="histWb"></select></label>
         <label id="histDayL" hidden>Date<input type="date" id="histDay" min="2000-03-01"></label>
         <label id="histOpL" hidden>Opacity <input type="range" id="histOp" min="0" max="100" value="100"></label>
@@ -270,15 +270,24 @@ function fillWb(){const sel=$('histWb'),cur=sel.value;const list=[...WAYBACK].so
 fillWb();
 fetch('https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json').then(r=>r.json()).then(c=>{const l=Object.entries(c).map(([k,v])=>[(String(v.itemTitle).match(/\d{4}-\d{2}-\d{2}/)||[''])[0],+k]).filter(x=>x[0]);if(l.length>=WAYBACK.length){WAYBACK=l;fillWb()}}).catch(()=>{});
 $('histDay').max=new Date(Date.now()-864e5).toISOString().slice(0,10);$('histDay').value='2005-01-15';
+/* Landsat archive scenes over the reserve (Esri Landsat image services), drawn tile by tile */
+const LS={ls2004:{svc:'PS',ids:[2652442,2652531,2652439],rf:'Pansharpened Enhanced with DRA',max:15,note:'Landsat 7 scene of 22 Nov 2004 (west), filled with 2001 scenes; 15 m pixels. Landsat 7 has a known sensor fault from 2003, so the western part shows thin black stripes.'},
+  ls2001:{svc:'PS',ids:[2652531,2652441,2652439],rf:'Pansharpened Enhanced with DRA',max:15,note:'Landsat 7 scenes of 24 Feb 2001 (east) and 29 Oct 2001 (west); 15 m pixels: forest, fields, roads and large clearings are visible, individual small plots only roughly.'},
+  ls1990:{svc:'MS',ids:[3101186,3101185,3101154],rf:'Natural Color with DRA',max:14,note:'Landsat 5 scenes of 21 Nov 1989 (west) and 6 Nov 1992 (east); 30 m pixels.'},
+  ls1973:{svc:'MS',ids:[3109411],rf:'Natural Color with DRA',max:13,note:'Landsat 1 scene of 27 Feb 1973; 60 m pixels. This old sensor had no blue band, so colours are false (vegetation looks purple/blue).'}};
+const LandsatLayer=L.TileLayer.extend({getTileUrl(c){const W=20037508.342789244,s=2*W/2**c.z,x0=-W+c.x*s,y1=W-c.y*s,o=this.options;
+  return `https://landsat2.arcgis.com/arcgis/rest/services/Landsat/${o.svc}/ImageServer/exportImage?bbox=${x0},${y1-s},${x0+s},${y1}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&renderingRule=${encodeURIComponent(JSON.stringify({rasterFunction:o.rf}))}&mosaicRule=${encodeURIComponent(JSON.stringify({mosaicMethod:'esriMosaicLockRaster',lockRasterIds:o.ids}))}&f=image`}});
 function setHist(){if(histL){map.removeLayer(histL);histL=null}
   const src=$('histSrc').value;$('histWbL').hidden=src!=='wb';$('histDayL').hidden=src!=='modis';$('histOpL').hidden=!src;
   const op=$('histOp').value/100;
   if(src==='wb'){const id=$('histWb').value,d=$('histWb').selectedOptions[0]?.textContent||'';
     histL=L.tileLayer(`https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`,{pane:'hist',maxZoom:20,maxNativeZoom:19,opacity:op,attribution:'Esri World Imagery Wayback'});
     $('histNote').textContent=`Showing Esri archive as published on ${d.replace(/ \(.*\)/,'')}. Photos in a release may have been taken earlier than its date. Use the opacity slider to compare with today's imagery.`}
-  else if(src==='modis'){const day=$('histDay').value||'2005-01-15';
+  else if(LS[src]){const o=LS[src];histL=new LandsatLayer('',{pane:'hist',svc:o.svc,ids:o.ids,rf:o.rf,maxZoom:20,maxNativeZoom:o.max,opacity:op,attribution:'Landsat (USGS/NASA) via Esri'});
+    $('histNote').textContent=o.note+' Use the opacity slider to compare with today.';if(map.getZoom()>o.max+2)map.setZoom(o.max+1)}
+  else if(src==='modis'){if(map.getZoom()>11)map.setZoom(11);const day=$('histDay').value||'2005-01-15';
     histL=L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,{pane:'hist',maxZoom:20,maxNativeZoom:9,opacity:op,attribution:'NASA GIBS / MODIS Terra'});
-    $('histNote').textContent=`NASA MODIS Terra satellite picture of ${day} (250 m pixels: shows forest cover and large clearings, not individual fields). Pick a dry-season, cloud-free date for the clearest view.`}
+    $('histNote').textContent=`NASA MODIS Terra satellite picture of ${day} (250 m pixels: shows forest cover and large clearings, not individual fields). At close zoom it looks like a flat colour, so the map zooms out to show it. Pick a dry-season, cloud-free date.`}
   else $('histNote').textContent='';
   if(histL)histL.addTo(map)}
 $('histSrc').onchange=setHist;$('histWb').onchange=setHist;$('histDay').onchange=setHist;
