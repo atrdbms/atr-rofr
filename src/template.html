@@ -175,7 +175,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
           <div id="fcBody" class="fc-body"></div>
         </div>
       </div>
-      <div class="legend"><span><i class="dot" style="background:var(--ch)"></i>ST Chenchu</span><span><i class="dot" style="background:var(--la)"></i>ST Lambada</span><span><i class="dot sq" style="border-color:#c77dff"></i>RoFR 2011 boundary</span><span><i class="dot sq" style="border-color:#ffd400"></i>RoFR 2019 boundary</span><span><i class="dot sq" style="border-color:#ff5722"></i>RoFR 2023 boundary</span><span><i class="dot sq" style="border-color:#00e5ff"></i>Circle FBL boundary</span><span>Point size grows with area. Click a point or boundary for details. Layer button (top right) switches imagery and turns points / boundaries on or off; ⛶ for full screen.</span></div>
+      <div class="legend"><span><i class="dot" style="background:var(--ch)"></i>ST Chenchu</span><span><i class="dot" style="background:var(--la)"></i>ST Lambada</span><span><i class="dot sq" style="border-color:#c77dff"></i>RoFR 2011 boundary</span><span><i class="dot sq" style="border-color:#ffd400"></i>RoFR 2019 boundary</span><span><i class="dot sq" style="border-color:#ff5722"></i>RoFR 2023 boundary</span><span><i class="dot sq" style="border-color:#00e5ff"></i>Compartment boundary (Reserve Forest)</span><span>Point size grows with area. Click a point or boundary for details. Layer button (top right) switches imagery and turns points / boundaries on or off; ⛶ for full screen.</span></div>
       <div class="hist noprint" id="histBox">
         <label>Historical imagery<select id="histSrc"><option value="">Off (current imagery)</option><option value="wb">Esri Wayback archive (2014 → today, sharp)</option><option value="ls2004">Landsat 7 · 22 Nov 2004 (15 m, west part striped)</option><option value="ls2001">Landsat 7 · Feb/Oct 2001 (15 m)</option><option value="ls1990">Landsat 5 · 1989–1992 (30 m)</option><option value="ls1973">Landsat 1 · 27 Feb 1973 (60 m, false colour)</option><option value="modis">NASA MODIS daily (2000 → today, 250 m, very coarse)</option></select></label>
         <label id="histWbL" hidden>Archive release<select id="histWb"></select></label>
@@ -307,8 +307,8 @@ function adminLayer(data,label,style){const g=L.featureGroup();
   for(const [attrs,polys] of data){const ll=polys.map(rs=>rs.map(decRing));const pl=L.polygon(ll,style);pl._attrs=attrs;pl._label=label;pl._ll=ll;
     pl.bindTooltip(esc(label)+(attrs.Compartment?' · Compt. '+esc(attrs.Compartment):''),{sticky:true});pl.bindPopup(()=>adminPopup(pl),{maxWidth:300});pl.addTo(g)}
   return g}
-const circleL=adminLayer(ADMIN_CIRCLE,'Circle FBL boundary',{color:'#00e5ff',weight:1.6,fillColor:'#00e5ff',fillOpacity:.02}).addTo(map);
-lc.addOverlay(circleL,'Circle FBL boundary');
+const circleL=adminLayer(ADMIN_CIRCLE,'Compartment boundary (Reserve Forest)',{color:'#00e5ff',weight:1.6,fillColor:'#00e5ff',fillOpacity:.02}).addTo(map);
+lc.addOverlay(circleL,'Compartment boundary (Reserve Forest)');
 map.on('overlayadd',e=>{if(e.layer===circleL)e.layer.bringToBack()});
 const layer=L.layerGroup().addTo(map);lc.addOverlay(layer,'RoFR title points');const markers={};let lastPts=[],needFit=true;
 function doFit(){if(!needFit||$('v_map').hidden)return;map.invalidateSize();if(lastPts.length)map.fitBounds(lastPts,{padding:[30,30],maxZoom:16});needFit=false}
