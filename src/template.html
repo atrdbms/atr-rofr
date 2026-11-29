@@ -124,7 +124,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
   <div class="ttl">
     <small>Government of Telangana · Forest Department</small>
     <h1>Recognition of Forest Rights (RoFR) Dashboard</h1>
-    <div class="sub">Amrabad Tiger Reserve · Nagarkurnool District · Forest Rights Act, 2006</div>
+    <div class="sub">Amrabad Tiger Reserve · Nagarkurnool &amp; Nalgonda Districts · Forest Rights Act, 2006</div>
   </div>
   <img id="logoATR" class="atr" src="__ATR__" alt="Amrabad Tiger Reserve logo">
 </header>
@@ -137,6 +137,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
 
   <section class="filters" id="filters" aria-label="Filters">
     <label>Year<select id="f_year"></select></label>
+    <label>District<select id="f_dist"></select></label>
     <label>Division<select id="f_div"></select></label>
     <label>Range<select id="f_rng"></select></label>
     <label>Section<select id="f_sec"></select></label>
@@ -247,11 +248,11 @@ function norm(r){
   const ageG=isNaN(age)?'Unknown':AGE_G.find(g=>age>=g[1]&&age<g[2])[0];
   return {id:tidy(r.ROFR_ID),div:tidy(r.Division),rng:tidy(r.Range),sec:tidy(r.Section),beat:tidy(r.Beat),comp:tidy(r.Compt_No),
     name:tidy(r.Name),father:tidy(r.Father_name),age:isNaN(age)?'':age,ageG,caste,tribe:/chenchu/i.test(caste)?'ST Chenchu':/lambad/i.test(caste)?'ST Lambada':(caste||'Not recorded'),
-    patta:tidy(r.Patta_No),year:tidy(r.Year)||'Not recorded',photo:tidy(r.Photo_url),fid,area,areaC,dist:tidy(r.District),gp:tidy(r.Grampanchayat),mandal:tidy(r.Mandal),hab:tidy(r.Habitation),
+    patta:tidy(r.Patta_No),year:tidy(r.Year)||'Not recorded',photo:tidy(r.Photo_url),fid,area,areaC,dist:/sagar/i.test(r.Division)?'Nalgonda':/achampet|amrabad/i.test(r.Division)?'Nagarkurnool':(tidy(r.District)||'Not recorded'),gp:tidy(r.Grampanchayat),mandal:tidy(r.Mandal),hab:tidy(r.Habitation),
     lat:parseFloat(r.Latitude),lng:parseFloat(r.Longitude),_raw:r};
 }
 let ALL=[],F=[];
-const FILT=[['year','f_year'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG']];
+const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG']];
 const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0])};
 
 /* ---------- map ---------- */
@@ -447,7 +448,7 @@ function drawKpis(){
 }
 
 /* ---------- summary report ---------- */
-const SUMK=[['rng','Range'],['year','Year'],['div','Division'],['sec','Section'],['beat','Beat'],['gp','Grampanchayat'],['mandal','Mandal'],['hab','Habitation'],['comp','Compartment'],['tribe','Community'],['areaC','Area class']];
+const SUMK=[['rng','Range'],['year','Year'],['dist','District'],['div','Division'],['sec','Section'],['beat','Beat'],['gp','Grampanchayat'],['mandal','Mandal'],['hab','Habitation'],['comp','Compartment'],['tribe','Community'],['areaC','Area class']];
 let sumK='rng',sumRows=[];
 $('sumTabs').innerHTML=SUMK.map(([k,l])=>`<button type="button" data-k="${k}" class="${k===sumK?'on':''}">By ${l}</button>`).join('');
 $('sumTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;sumK=b.dataset.k;[...$('sumTabs').children].forEach(x=>x.classList.toggle('on',x===b));drawSum()};
@@ -470,7 +471,7 @@ function drawSum(){
 let sumH=[];
 
 /* ---------- register ---------- */
-const REGC=[['id','ID'],['name','Name'],['father','Father name'],['age','Age'],['tribe','Community'],['patta','Patta No.'],['year','Year'],['area','Area (ac)'],['hab','Habitation'],['mandal','Mandal'],['gp','Grampanchayat'],['rng','Range'],['sec','Section'],['beat','Beat'],['comp','Compt.']];
+const REGC=[['id','ID'],['name','Name'],['father','Father name'],['age','Age'],['tribe','Community'],['patta','Patta No.'],['year','Year'],['area','Area (ac)'],['hab','Habitation'],['mandal','Mandal'],['gp','Grampanchayat'],['dist','District'],['rng','Range'],['sec','Section'],['beat','Beat'],['comp','Compt.']];
 let sortC='id',sortD=1,page=0;
 function sorted(){const num=['id','age','area','comp','year'].includes(sortC);return [...F].sort((a,b)=>{let x=a[sortC],y=b[sortC];if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return (x-y)*sortD}return String(x).localeCompare(String(y))*sortD})}
 function drawReg(){
@@ -507,7 +508,7 @@ function pdfDoc(title,landscape){
     const a=imgData($('logoTG')),b=imgData($('logoATR'));if(a)doc.addImage(a,'JPEG',8,3,24,24);if(b)doc.addImage(b,'JPEG',W-32,3,24,24);
     doc.setTextColor(255);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Government of Telangana · Forest Department',W/2,8,{align:'center'});
     doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Recognition of Forest Rights (RoFR) – '+title,W/2,16,{align:'center'});
-    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(255,233,168);doc.text('Amrabad Tiger Reserve · Nagarkurnool District · Forest Rights Act, 2006',W/2,23,{align:'center'});doc.setTextColor(23,35,27)};
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(255,233,168);doc.text('Amrabad Tiger Reserve · Nagarkurnool & Nalgonda Districts · Forest Rights Act, 2006',W/2,23,{align:'center'});doc.setTextColor(23,35,27)};
   header();
   doc.setFontSize(9);doc.setTextColor(60);
   const meta=doc.splitTextToSize(pdfTxt('Filters: '+filterText()),W-28);
@@ -576,7 +577,7 @@ function drawDQ(){
   const cs=new Set(ALL.map(r=>r.caste));if(cs.size>3)out.push(`Caste is written ${cs.size} different ways (e.g. “ST (Chenchu)”, “ST Chenchu”, “ST, Chenchu”); the dashboard groups them as ST Chenchu / ST Lambada.`);
   const nm=new Map();ALL.forEach(r=>{const k=r.mandal.toLowerCase().replace(/[^a-z]/g,'').replace(/h/g,'');nm.set(k,(nm.get(k)||new Set()).add(r.mandal))});
   const sp=[...nm.values()].filter(s=>s.size>1).map(s=>[...s].join(' / '));if(sp.length)out.push(`Possible spelling variants in Mandal: ${esc(sp.join('; '))}.`);
-  if(ALL.every(r=>!r.dist||r.dist===ALL[0].dist))out.push('Patta issue date and Block columns are empty in the sheet.');
+  if(ALL.every(r=>!tidy(r._raw.Block)))out.push('Patta issue date and Block columns are empty in the sheet.');
   $('dq').innerHTML=out.map(x=>`<li>${x}</li>`).join('')||'<li>No issues found.</li>';
 }
 
