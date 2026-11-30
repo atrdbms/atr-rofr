@@ -32,6 +32,7 @@ header.top img.atr{border-radius:12px;padding:0}
 .filters.collapsed label,.filters.collapsed .fbtns{display:none}
 .cv.tall{height:440px}
 #mapCard:fullscreen{padding:8px;border-radius:0;margin:0}#mapCard:fullscreen #map{height:calc(100vh - 70px)}
+#mapCard.fsmode{position:fixed;inset:0;z-index:5000;margin:0;border-radius:0;padding:6px;overflow:auto;background:#fff}#mapCard.fsmode #map{height:calc(100vh - 60px);height:calc(100dvh - 60px)}body.fslock{overflow:hidden}
 .kmlup{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kmlup input{font-size:13px;min-height:0;padding:4px}
 .locbtn{display:grid;place-items:center;color:#333}.locbtn.on{color:#1a73e8}
 #locMsg:empty{display:none}#locMsg{display:block;color:var(--ink)}
@@ -311,7 +312,19 @@ map.on('overlayadd',e=>{if(e.layer===circleL)e.layer.bringToBack()});
 const layer=L.layerGroup().addTo(map);lc.addOverlay(layer,'RoFR title points');const markers={};let lastPts=[],needFit=true;
 function doFit(){if(!needFit||$('v_map').hidden)return;map.invalidateSize();if(lastPts.length)map.fitBounds(lastPts,{padding:[30,30],maxZoom:16});needFit=false}
 const FS=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','fsbtn leaflet-bar');b.type='button';b.title='Full screen map';b.textContent='⛶';
-  L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);const c=$('mapCard');(document.fullscreenElement?document.exitFullscreen():c.requestFullscreen?.())?.catch?.(()=>{})});return b}});
+  L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);toggleFS()});return b}});
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
+function setFsMode(on){const c=$('mapCard');if(on===c.classList.contains('fsmode'))return;c.classList.toggle('fsmode',on);document.body.classList.toggle('fslock',on);
+  if(on)history.pushState({fsmode:1},'');else if(history.state&&history.state.fsmode)history.back();setTimeout(()=>map.invalidateSize(),150)}
+function toggleFS(){const c=$('mapCard');
+  if($('mapCard').classList.contains('fsmode'))return setFsMode(false);
+  if(fsEl())return (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  const req=c.requestFullscreen||c.webkitRequestFullscreen;
+  if(!req||!(document.fullscreenEnabled||document.webkitFullscreenEnabled))return setFsMode(true);
+  try{const p=req.call(c);let done=false;if(p&&p.then)p.then(()=>done=true,()=>setFsMode(true));
+    setTimeout(()=>{if(!fsEl()&&!done)setFsMode(true)},700)}catch(_){setFsMode(true)}}
+window.addEventListener('popstate',()=>{if($('mapCard').classList.contains('fsmode')){$('mapCard').classList.remove('fsmode');document.body.classList.remove('fslock');setTimeout(()=>map.invalidateSize(),150)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mapCard').classList.contains('fsmode'))setFsMode(false)});
 new FS().addTo(map);
 /* current location / field mode: shows the RoFR record you are standing in (or the nearest one) */
 const meLayer=L.layerGroup().addTo(map),hlLayer=L.layerGroup().addTo(map);let watching=false,firstFix=true,follow=true,locBtn,curKey='',lastFix=null;
@@ -362,7 +375,7 @@ map.on('locationerror',e=>{if(!watching)return;
   /* weak GPS or timeout: keep watching and say so */
   const n=$('fcStatus').querySelector('.gpswarn');if(n)n.remove();
   $('fcStatus').insertAdjacentHTML('beforeend','<div class="note gpswarn" style="color:#a33">GPS signal weak, still trying…</div>')});
-document.addEventListener('fullscreenchange',()=>setTimeout(()=>map.invalidateSize(),200));
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(()=>map.invalidateSize(),200)));
 const col=t=>t==='ST Chenchu'?'#0d6b38':t==='ST Lambada'?'#f0a800':'#7a5af5';
 function popup(r){
   const KNOWN=new Set(['ROFR_ID','Division','Range','Section','Beat','Compt_No','Name','Father_name','Age','Caste','Patta_No','Year','Photo_url','Passbook_Photo','Area_acres','District','Grampanchayat','Mandal','Habitation','Latitude','Longitude']);
