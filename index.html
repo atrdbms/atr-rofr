@@ -3922,14 +3922,13 @@ const FS=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUti
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
 function setFsMode(on){const c=$('mapCard');if(on===c.classList.contains('fsmode'))return;c.classList.toggle('fsmode',on);document.body.classList.toggle('fslock',on);
   if(on)history.pushState({fsmode:1},'');else if(history.state&&history.state.fsmode)history.back();setTimeout(()=>map.invalidateSize(),150)}
+let fsNative=false;
 function toggleFS(){const c=$('mapCard');
-  if($('mapCard').classList.contains('fsmode'))return setFsMode(false);
-  if(fsEl())return (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  if(c.classList.contains('fsmode')||fsEl()){setFsMode(false);if(fsEl())try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(_){}return}
+  setFsMode(true);
   const req=c.requestFullscreen||c.webkitRequestFullscreen;
-  if(!req||!(document.fullscreenEnabled||document.webkitFullscreenEnabled))return setFsMode(true);
-  try{const p=req.call(c);let done=false;if(p&&p.then)p.then(()=>done=true,()=>setFsMode(true));
-    setTimeout(()=>{if(!fsEl()&&!done)setFsMode(true)},700)}catch(_){setFsMode(true)}}
-window.addEventListener('popstate',()=>{if($('mapCard').classList.contains('fsmode')){$('mapCard').classList.remove('fsmode');document.body.classList.remove('fslock');setTimeout(()=>map.invalidateSize(),150)}});
+  if(req&&(document.fullscreenEnabled||document.webkitFullscreenEnabled))try{const p=req.call(c);fsNative=true;if(p&&p.catch)p.catch(()=>{fsNative=false})}catch(_){fsNative=false}}
+window.addEventListener('popstate',()=>{if($('mapCard').classList.contains('fsmode')){if(fsEl()){fsNative=false;try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(_){}}$('mapCard').classList.remove('fsmode');document.body.classList.remove('fslock');setTimeout(()=>map.invalidateSize(),150)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mapCard').classList.contains('fsmode'))setFsMode(false)});
 new FS().addTo(map);
 /* current location / field mode: shows the RoFR record you are standing in (or the nearest one) */
@@ -3981,7 +3980,7 @@ map.on('locationerror',e=>{if(!watching)return;
   /* weak GPS or timeout: keep watching and say so */
   const n=$('fcStatus').querySelector('.gpswarn');if(n)n.remove();
   $('fcStatus').insertAdjacentHTML('beforeend','<div class="note gpswarn" style="color:#a33">GPS signal weak, still trying…</div>')});
-['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(()=>map.invalidateSize(),200)));
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!fsEl()&&fsNative){fsNative=false;setFsMode(false)}setTimeout(()=>map.invalidateSize(),200)}));
 const col=t=>t==='ST Chenchu'?'#0d6b38':t==='ST Lambada'?'#f0a800':'#7a5af5';
 function popup(r){
   const KNOWN=new Set(['ROFR_ID','Division','Range','Section','Beat','Compt_No','Name','Father_name','Age','Caste','Patta_No','Year','Photo_url','Passbook_Photo','Area_acres','District','Grampanchayat','Mandal','Habitation','Latitude','Longitude']);
