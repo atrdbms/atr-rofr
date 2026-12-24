@@ -102,7 +102,7 @@ tbody tr:hover{background:#f7faf5}
 footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
 .printhead{display:none}
 .passbox{position:fixed;inset:0;z-index:5000;background:#0a4f2ae6;display:grid;place-items:center;padding:16px}.passbox[hidden]{display:none}
-.passbox form{background:#fff;border-radius:12px;padding:22px;width:min(380px,100%);display:grid;gap:10px}.passbox h2,.passbox p{margin:0}.passerr{color:#a33;font-size:13px;min-height:18px}
+.passbox form{background:#fff;border-radius:12px;padding:22px;width:min(380px,100%);display:grid;gap:10px}.passbox h2,.passbox p{margin:0}.passerr{color:#a33;font-size:13px;min-height:18px}.passbox button[hidden]{display:none}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}#map{height:70vh}header.top img{height:54px;width:54px}}
 @media(max-width:600px){.ttl small{display:none}.filters{position:static}table{font-size:12.5px}}
 @media print{
@@ -156,7 +156,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
     <label>Age group<select id="f_ageG"></select></label>
     <label>Search name / patta / ID<input id="f_q" type="search" placeholder="e.g. Lingaiah"></label>
     <div class="fbtns"><button id="reset" class="alt" type="button">Reset</button><button id="print" type="button">Print</button></div>
-    <div class="status"><span id="src" class="chip warn">Loading data…</span><span id="count"></span><button id="reload" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Sync now</button><button id="ftoggle" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Hide filters</button></div>
+    <div class="status"><span id="src" class="chip warn">Loading data…</span><span id="count"></span><button id="reload" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Sync now</button><button id="keepOff" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px" hidden>Keep titles for offline use</button><button id="ftoggle" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Hide filters</button></div>
   </section>
 
   <section class="view" id="v_dashboard">
@@ -222,8 +222,8 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
   </section>
 </div>
 <div class="passbox" id="passBox" hidden><form id="passForm" role="dialog" aria-modal="true" aria-labelledby="passT">
-  <h2 id="passT">Enter passcode</h2><p class="note">The RoFR register is protected. Ask the ATR office for the passcode.</p>
-  <input type="password" id="passIn" autocomplete="off" placeholder="Passcode" aria-label="Passcode"><button type="submit" id="passBtn">Open register</button><div class="passerr" id="passErr" aria-live="polite"></div>
+  <h2 id="passT">Enter passcode</h2><p class="note" id="passNote">The RoFR register is protected. Ask the ATR office for the passcode.</p>
+  <input type="password" id="passIn" autocomplete="off" placeholder="Passcode" aria-label="Passcode"><button type="submit" id="passBtn">Open register</button><button type="button" id="passMap" class="alt" hidden>Show the map without titles</button><div class="passerr" id="passErr" aria-live="polite"></div>
 </form></div>
 <footer>Source: RoFR register (Google Sheet “ROFR”), Amrabad Tiger Reserve. Map imagery © Google / Esri, Maxar; street map © OpenStreetMap contributors.</footer>
 
@@ -262,7 +262,7 @@ const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],
 const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0])};
 
 /* ---------- map ---------- */
-const map=L.map('map',{preferCanvas:true}).setView([16.28,78.75],10);
+const map=L.map('map',{preferCanvas:true,minZoom:3 /* without this, adding the Cartosat layer (from zoom 15) offline would zoom the map in */}).setView([16.28,78.75],10);
 const gSat=L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{subdomains:'0123',maxZoom:20,attribution:'Imagery © Google'});
 const eSat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar'});
 const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
@@ -650,35 +650,99 @@ function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r
 const TOKEN_KEY='atr_rofr_token';let tokMem='';
 const tokGet=()=>{try{return localStorage.getItem(TOKEN_KEY)||tokMem}catch(e){return tokMem}};
 const tokSet=v=>{tokMem=v;try{v?localStorage.setItem(TOKEN_KEY,v):localStorage.removeItem(TOKEN_KEY)}catch(e){}};
-async function api(body){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});if(!r.ok)throw new Error('the data service answered '+r.status);return r.json()}
-function askPass(){$('passErr').textContent='';$('passBox').hidden=false;$('passIn').value='';$('passIn').focus();$('src').textContent='Passcode needed';$('src').className='chip warn'}
+async function api(body){let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})}catch(e){e.noNet=true;throw e}
+  if(!r.ok)throw new Error('the data service answered '+r.status);const j=await r.json();
+  j.savedCopy=!r.url; /* the ATR-DBMS app answers with its own saved copy when there is no internet; that answer has no address */
+  return j}
+const PASS_NOTE=$('passNote').textContent;
+function askPass(note,canSkip){$('passErr').textContent='';$('passNote').textContent=note||PASS_NOTE;$('passMap').hidden=!canSkip;$('passMap').textContent=ALL.length?'Not now':'Show the map without titles';$('passBox').hidden=false;$('passIn').value='';$('passIn').focus();
+  if(!ALL.length){$('src').textContent='Passcode needed';$('src').className='chip warn'}}
+
+/* ---------- offline copy ----------
+   Page, boundaries and Sentinel-2 background: kept by sw.js in a browser, by the app itself in the ATR-DBMS app.
+   Titles and claim boundaries: the app keeps them in its own private storage. A browser keeps them encrypted: each sync is locked with a
+   public key, and the private key that opens it is itself locked with the passcode. So the saved copy cannot be read without the passcode. */
+const IN_APP=!!window.ATRApp,SYNC_KEY='atr_rofr_synced',CAN_LOCK=!IN_APP&&!!(window.indexedDB&&window.crypto&&crypto.subtle);
+const isOff=()=>{try{if(window.ATROffline)return !!ATROffline.isOffline()}catch(e){}return !navigator.onLine};
+const when=t=>t?new Date(+t).toLocaleString('en-IN'):'an earlier day';
+function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('atr-rofr',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{const db=o.result,t=db.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>{db.close();ok(q&&q.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}}})}
+const kvGet=k=>idb('readonly',s=>s.get(k)),kvPut=(k,v)=>idb('readwrite',s=>s.put(v,k));
+const RSA={name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'};
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+async function passKey(pass,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function openLock(lock,pass){const b=await crypto.subtle.decrypt({name:'AES-GCM',iv:lock.iv},await passKey(pass,lock.salt),lock.priv);
+  return crypto.subtle.importKey('pkcs8',b,RSA,false,['decrypt'])}
+/* called with a passcode the script has just accepted */
+async function makeLock(pass){if(!CAN_LOCK)return;const old=await kvGet('lock');
+  if(old)try{await openLock(old,pass);return}catch(e){} /* the passcode was changed: make a new lock */
+  const kp=await crypto.subtle.generateKey(RSA,true,['encrypt','decrypt']),salt=rnd(16),iv=rnd(12);
+  const priv=await crypto.subtle.encrypt({name:'AES-GCM',iv},await passKey(pass,salt),await crypto.subtle.exportKey('pkcs8',kp.privateKey));
+  const pub=await crypto.subtle.exportKey('spki',kp.publicKey);
+  await idb('readwrite',s=>{s.delete('copy');return s.put({pub,priv,salt,iv},'lock')})}
+async function saveCopy(data){if(!CAN_LOCK)return;const lock=await kvGet('lock');$('keepOff').hidden=!!lock;if(!lock)return;
+  const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt']),iv=rnd(12);
+  const body=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(data)));
+  const key=await crypto.subtle.encrypt({name:'RSA-OAEP'},await crypto.subtle.importKey('spki',lock.pub,RSA,false,['encrypt']),await crypto.subtle.exportKey('raw',k));
+  await kvPut('copy',{t:Date.now(),iv,key,body})}
+/* the saved titles, or null when the passcode does not open them */
+async function openCopy(pass){const [lock,c]=[await kvGet('lock'),await kvGet('copy')];if(!lock||!c)return null;
+  let priv;try{priv=await openLock(lock,pass)}catch(e){return null}
+  const k=await crypto.subtle.importKey('raw',await crypto.subtle.decrypt({name:'RSA-OAEP'},priv,c.key),'AES-GCM',false,['decrypt']);
+  return {t:c.t,data:JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:c.iv},k,c.body)))}}
+/* the passcode was changed: the copies made with the old one are removed */
+async function dropCopy(){try{localStorage.removeItem(SYNC_KEY)}catch(e){}
+  if(IN_APP)try{ATROffline.cachePut(API_URL+'|'+JSON.stringify({action:'getRofr'}),'')}catch(e){}
+  if(CAN_LOCK)await idb('readwrite',s=>s.clear()).catch(()=>{})}
+let skipped=false; /* the user chose the map without titles: do not ask again until Sync now */
+function mapOnly(){$('passBox').hidden=true;if(ALL.length)return;skipped=true;$('src').className='chip warn';$('src').textContent='No internet: showing the map and forest boundaries. RoFR titles are not open.';apply(false)}
+/* no internet and nothing on the screen yet */
+async function openOffline(){const c=CAN_LOCK?await kvGet('copy').catch(()=>null):null;if(ALL.length||skipped||!$('passBox').hidden)return;
+  if(c)askPass(`No internet. Type the passcode to open the titles saved on this device on ${when(c.t)}.`,true);
+  else{mapOnly();$('src').textContent='No internet: showing the map and forest boundaries. RoFR titles are not saved on this device yet. Open this page once with internet and the passcode to save them.'}}
+$('passMap').onclick=mapOnly;
+$('keepOff').onclick=()=>{askPass('Type the passcode once. The titles are then kept on this device, locked, and the same passcode opens them without internet.',true)};
+if(!IN_APP&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  if(navigator.onLine&&!(navigator.connection&&navigator.connection.saveData))setTimeout(()=>r.active.postMessage('save-map'),4000)}).catch(()=>{});
+addEventListener('online',()=>loadLive());
 $('passForm').onsubmit=async e=>{e.preventDefault();const b=$('passBtn'),v=$('passIn').value.trim();if(!v){$('passErr').textContent='Type the passcode.';return}
   b.disabled=true;$('passErr').textContent='Checking…';
   try{const j=await api({action:'login',key:v});
-    if(j.token){tokSet(j.token);$('passIn').value='';$('passBox').hidden=true;loadLive()}
+    if(j.token){tokSet(j.token);await makeLock(v).catch(()=>{});$('passIn').value='';$('passBox').hidden=true;loadLive()}
     else $('passErr').textContent=j.error==='AUTH'?'That passcode was not accepted.':j.error==='WAIT'?'Too many wrong tries. Please wait 10 minutes and try again.':j.error==='SETUP'?'The passcode is not set in the script yet.':'Could not check the passcode: '+(j.message||j.error)}
-  catch(err){$('passErr').textContent='Could not check the passcode: '+err.message+'. Check the internet connection.'}
+  catch(err){let c=null,has=false;
+    if(err.noNet&&CAN_LOCK)try{has=!!(await kvGet('copy'));c=await openCopy(v)}catch(e){}
+    if(c){$('passIn').value='';$('passBox').hidden=true;showData(c.data,`No internet · titles saved on ${when(c.t)}`,true)}
+    else if(has)$('passErr').textContent='That passcode does not open the saved titles.';
+    else{$('passErr').textContent='Could not check the passcode: '+err.message+'. Check the internet connection.';$('passMap').hidden=false}}
   finally{b.disabled=false}};
+function showData(d,label,old){const [h,...rows]=d.rows,head=h.map(x=>x.trim());if(!head.includes('ROFR_ID'))throw new Error('the sheet headings were not found');
+  setClaims(d.claims);
+  useRows(rows.map(x=>Object.fromEntries(head.map((c,i)=>[c,x[i]??'']))),label);if(old)$('src').className='chip warn'}
 let loading=false;
 async function loadLive(){
-  if(loading)return;const token=tokGet();if(!token){askPass();return}
+  if(loading)return;const token=tokGet();if(!token){if(isOff())await openOffline();else askPass('',ALL.length>0);return}
   loading=true;$('src').textContent='Syncing with Google Sheet…';
   try{
     const j=await api({action:'getRofr',token});
-    if(j.error==='AUTH'){tokSet('');askPass();return}
+    if(j.error==='AUTH'){tokSet('');await dropCopy();askPass();return}
     if(j.error==='SETUP')throw new Error('the passcode is not set in the script yet');
     if(j.error)throw new Error(j.message||j.error);
-    const [h,...rows]=j.data.rows,head=h.map(x=>x.trim());if(!head.includes('ROFR_ID'))throw new Error('the sheet headings were not found');
-    setClaims(j.data.claims);
-    useRows(rows.map(x=>Object.fromEntries(head.map((c,i)=>[c,x[i]??'']))),`From Google Sheet · synced ${new Date().toLocaleString('en-IN')}`);
+    if(j.savedCopy){let t='';try{t=localStorage.getItem(SYNC_KEY)}catch(e){}showData(j.data,`No internet · titles saved on ${when(t)}`,true)}
+    else{showData(j.data,`From Google Sheet · synced ${new Date().toLocaleString('en-IN')}`);$('passBox').hidden=true;
+      try{localStorage.setItem(SYNC_KEY,Date.now())}catch(e){}
+      saveCopy(j.data).catch(e=>console.warn('Offline copy not saved',e))}
   }catch(e){
     $('src').className='chip warn';
     if(ALL.length)$('src').textContent='Last sync failed: '+e.message+'. Showing the data loaded earlier.';
+    else if(e.noNet)await openOffline();
     else{$('src').textContent='Could not read the RoFR register: '+e.message+'. Check the internet connection and press Sync now.';apply(false)}
   }finally{loading=false}
 }
 setInterval(()=>{if(!document.hidden)loadLive()},10*60*1000);
-$('reload').onclick=loadLive;
+$('reload').onclick=()=>{skipped=false;loadLive()};
 loadLive();
 }
 </script>
