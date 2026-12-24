@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.style.visibility='hidden'</script><script src="https://atrdbms.github.io/atr-dbms/assets/atr-guard.js"></script><!-- ATR-DBMS login required -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoFR Dashboard · Amrabad Tiger Reserve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: official, calm, forest-department register
+   IDEA: a district title register / gazette sheet laid over the reserve
+   PICTURE: the satellite map of every title, coloured by community
+   COLOUR and TYPE: Telangana seal green, tiger-reserve gold, white; Figtree
+   LAYOUT: seal header, KPI strip, sticky filters, map + charts, reports */
+:root{--g:#0d6b38;--g2:#0a4f2a;--gold:#e1b12c;--gold2:#a77d06;--bg:#f5f6f2;--card:#fff;--ink:#17231b;--mute:#5d6b62;--line:#dfe4dc;--ch:#0d6b38;--la:#d99a00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,Segoe UI,Arial,sans-serif;overflow-x:clip}
+header.top{background:linear-gradient(180deg,var(--g2),var(--g));color:#fff;padding:14px max(3vw,14px);display:flex;align-items:center;gap:18px;border-bottom:5px solid var(--gold)}
+header.top img{height:76px;width:76px;object-fit:contain;flex:none;border-radius:50%;background:#fff;padding:3px}
+header.top img.atr{border-radius:12px;padding:0}
+.ttl{flex:1;text-align:center}
+.ttl small{display:block;font-size:13px;opacity:.85}
+.ttl h1{margin:2px 0;font-size:clamp(20px,2.6vw,32px);line-height:1.1;font-weight:800;text-wrap:balance}
+.ttl .sub{font-size:14px;color:#ffe9a8}
+.wrap{max-width:1440px;margin:0 auto;padding:14px max(2vw,12px) 40px}
+.menu{position:sticky;top:0;z-index:1100;background:var(--g2);display:flex;justify-content:center;gap:4px;padding:0 8px;overflow-x:auto;box-shadow:0 2px 6px #0003}
+.menu a{color:#e8f2ea;text-decoration:none;font-weight:600;padding:12px 20px;border-bottom:4px solid transparent;white-space:nowrap;min-height:44px}
+.menu a:hover{background:#ffffff14}
+.menu a.on{color:#fff;border-bottom-color:var(--gold);background:#ffffff1f}
+.menu a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.filters.collapsed label,.filters.collapsed .fbtns{display:none}
+.cv.tall{height:440px}
+#mapCard:fullscreen{padding:8px;border-radius:0;margin:0}#mapCard:fullscreen #map{height:calc(100vh - 70px)}
+#mapCard.fsmode{position:fixed;inset:0;z-index:5000;margin:0;border-radius:0;padding:6px;overflow:auto;background:#fff}#mapCard.fsmode #map{height:calc(100vh - 60px);height:calc(100dvh - 60px)}body.fslock{overflow:hidden}
+.kmlup{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kmlup input{font-size:13px;min-height:0;padding:4px}
+.locbtn{display:grid;place-items:center;color:#333}.locbtn.on{color:#1a73e8}
+#locMsg:empty{display:none}#locMsg{display:block;color:var(--ink)}
+.dot.sq{background:transparent;border:2.5px solid;border-radius:2px;box-shadow:none}
+.mapwrap{position:relative}
+.maphead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.livebtn{background:#1a73e8;border-color:#1a73e8}.livebtn.on{background:#c62828;border-color:#c62828}
+.fieldcard{position:absolute;left:10px;right:10px;bottom:10px;z-index:1000;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;max-height:48%;display:flex;flex-direction:column;overflow:hidden}
+.fieldcard[hidden]{display:none}
+.fc-top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:10px 12px;background:#eef4ee;border-bottom:1px solid var(--line)}
+.fc-status{font-size:14px;line-height:1.35}.fc-status b{color:var(--g2)}
+.fc-status .in{display:inline-block;background:#0d6b38;color:#fff;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;margin-bottom:3px}
+.fc-status .near{display:inline-block;background:#e1b12c;color:#2a2000;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;margin-bottom:3px}
+.fc-btns{display:flex;gap:6px;flex:none}.fc-btns button{min-height:34px;padding:4px 10px;font-size:13px}.fc-btns button.on{background:var(--g);color:#fff}
+.fc-body{overflow:auto;padding:8px 12px 12px}.fc-body .pop{min-width:0}.fc-body .pop table{width:100%}
+.fieldcard.min .fc-body{display:none}
+@media(max-width:700px){#map{height:calc(100svh - 110px)!important;min-height:420px}header.top{padding:8px 10px;gap:8px}header.top .sub{font-size:12px}.ttl h1{font-size:18px}header.top img{height:40px!important;width:40px!important}.fieldcard{left:6px;right:6px;bottom:6px;max-height:55%}.wrap{padding-inline:6px}#mapCard{padding:8px}#mapCard h2{font-size:15px}.menu a{padding:12px 14px}}
+.hist{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;padding:10px;border:1px solid #eadfb8;background:#fffdf4;border-radius:8px}
+.hist label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute)}.hist label[hidden]{display:none}.hist input[type=range]{min-height:38px;padding:0}
+.hist .note{flex-basis:100%}
+.fsbtn{background:#fff;color:#222;border:0;font-size:18px;min-height:34px;width:34px;padding:0;line-height:34px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:800;color:var(--g2);line-height:1.1;white-space:nowrap}
+.kpi span{color:var(--mute);font-size:13px}
+.filters{background:#fffdf4;border:1px solid #eadfb8;border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:14px;box-shadow:0 2px 6px #0001}
+.filters label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+select,input,button{font:inherit;font-size:14px;border:1px solid #cfd6cc;border-radius:7px;padding:7px 8px;background:#fff;color:var(--ink);min-height:38px}
+select:focus,input:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button{cursor:pointer;background:var(--g);color:#fff;border-color:var(--g);font-weight:600}
+button.alt{background:#fff;color:var(--g2)}
+button:hover{filter:brightness(1.08)}
+.fbtns{display:flex;gap:6px;align-items:end}
+.status{grid-column:1/-1;font-size:12px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-block;padding:2px 9px;border-radius:20px;background:#eef4ee;color:var(--g2);font-weight:600}
+.chip.warn{background:#fff3d4;color:#7a5a00}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:17px;margin:0 0 10px;color:var(--g2);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#map{height:max(480px,calc(100vh - 330px));border-radius:8px}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-top:8px;flex-wrap:wrap}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1.5px solid #fff;box-shadow:0 0 0 1px #0004}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.charts .card{margin:0}
+.cv{position:relative;height:280px}
+.side .cv{height:240px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#eef4ee;color:var(--g2);position:sticky;top:0;cursor:pointer;white-space:nowrap;user-select:none}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:800;background:#fffbea;border-top:2px solid var(--gold)}
+tbody tr:hover{background:#f7faf5}
+#reg tbody tr{cursor:pointer}
+.scroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{background:#fff;color:var(--g2);font-weight:600}
+.tabs button.on{background:var(--g);color:#fff}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.beatname span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11.5px/1.2 system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #7a0043,0 0 3px #7a0043,0 0 2px #000,0 1px 2px #000;pointer-events:none}
+.pop{font-size:13px;min-width:220px}
+.pop h3{margin:0 0 4px;font-size:15px;color:var(--g2)}
+.pop table td{padding:2px 4px;border:0}
+.pop img{max-width:220px;max-height:160px;border-radius:6px;display:block;margin-top:6px}
+.note{font-size:12.5px;color:var(--mute)}
+.dq li{margin:3px 0}
+footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
+.printhead{display:none}
+.passbox{position:fixed;inset:0;z-index:5000;background:#0a4f2ae6;display:grid;place-items:center;padding:16px}.passbox[hidden]{display:none}
+.passbox form{background:#fff;border-radius:12px;padding:22px;width:min(380px,100%);display:grid;gap:10px}.passbox h2,.passbox p{margin:0}.passerr{color:#a33;font-size:13px;min-height:18px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}#map{height:70vh}header.top img{height:54px;width:54px}}
+@media(max-width:600px){.ttl small{display:none}.filters{position:static}table{font-size:12.5px}}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;font-size:11px}
+  .filters,.noprint,.menu,.pager,.tabs,footer,.leaflet-control-container{display:none!important}
+  .charts{grid-template-columns:1fr 1fr}.card{break-inside:avoid}
+  .wrap{padding:0;max-width:none}
+  header.top{background:#fff!important;color:#000;border-bottom:3px solid var(--g);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header.top .sub{color:#333}
+  .card{border:0;padding:0}
+  .scroll{max-height:none;overflow:visible;border:0}
+  th{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .printhead{display:block;font-size:12px;margin:6px 0 10px}
+  .kpi{padding:6px}
+  .grid2{display:block}
+  .side{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <img id="logoTG" src="__TG__" alt="Government of Telangana seal">
+  <img src="telangana-rising.png" alt="Telangana Rising logo">
+  <div class="ttl">
+    <small>Government of Telangana · Forest Department</small>
+    <h1>Recognition of Forest Rights (RoFR) Dashboard</h1>
+    <div class="sub">Amrabad Tiger Reserve · Nagarkurnool &amp; Nalgonda Districts · Forest Rights Act, 2006</div>
+  </div>
+  <img id="logoATR" class="atr" src="__ATR__" alt="Amrabad Tiger Reserve logo">
+</header>
+
+<nav class="menu" id="menu" aria-label="Main menu">
+  <a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#map" data-v="map">Map</a><a href="#records" data-v="records">Records</a><a href="#reports" data-v="reports">Reports</a>
+</nav>
+<div class="wrap">
+  <div class="printhead" id="printhead"></div>
+
+  <section class="filters" id="filters" aria-label="Filters">
+    <label>Year<select id="f_year"></select></label>
+    <label>District<select id="f_dist"></select></label>
+    <label>Division<select id="f_div"></select></label>
+    <label>Range<select id="f_rng"></select></label>
+    <label>Section<select id="f_sec"></select></label>
+    <label>Beat<select id="f_beat"></select></label>
+    <label>Grampanchayat<select id="f_gp"></select></label>
+    <label>Mandal<select id="f_mandal"></select></label>
+    <label>Habitation<select id="f_hab"></select></label>
+    <label>Community<select id="f_tribe"></select></label>
+    <label>Area class<select id="f_areaC"></select></label>
+    <label>Age group<select id="f_ageG"></select></label>
+    <label>Search name / patta / ID<input id="f_q" type="search" placeholder="e.g. Lingaiah"></label>
+    <div class="fbtns"><button id="reset" class="alt" type="button">Reset</button><button id="print" type="button">Print</button></div>
+    <div class="status"><span id="src" class="chip warn">Loading data…</span><span id="count"></span><button id="reload" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Sync now</button><button id="ftoggle" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Hide filters</button></div>
+  </section>
+
+  <section class="view" id="v_dashboard">
+    <section class="kpis" id="kpis"></section>
+    <section class="charts">
+      <div class="card"><h2>Community share</h2><div class="cv"><canvas id="c_tribe"></canvas></div></div>
+      <div class="card"><h2>Titles and area by Year</h2><div class="cv"><canvas id="c_year"></canvas></div></div>
+      <div class="card"><h2>Titles and area by Range</h2><div class="cv"><canvas id="c_rng"></canvas></div></div>
+      <div class="card"><h2>Titles by area class (acres)</h2><div class="cv"><canvas id="c_area"></canvas></div></div>
+      <div class="card"><h2>Titles by Section</h2><div class="cv tall"><canvas id="c_sec"></canvas></div></div>
+      <div class="card"><h2>Titles by Mandal (top 15)</h2><div class="cv tall"><canvas id="c_mandal"></canvas></div></div>
+      <div class="card"><h2>Age profile of title holders</h2><div class="cv"><canvas id="c_age"></canvas></div></div>
+      <div class="card"><h2>Top habitations by titles</h2><div class="cv"><canvas id="c_hab"></canvas></div></div>
+    </section>
+  </section>
+
+  <section class="view" id="v_map" hidden>
+    <section class="card" id="mapCard">
+      <h2>Satellite map of RoFR titles <span class="maphead"><span class="note" id="mapCount"></span><button type="button" id="liveBtn" class="livebtn">Start live location</button></span></h2>
+      <div class="mapwrap"><div id="map"></div>
+        <div id="fieldCard" class="fieldcard" hidden aria-live="polite">
+          <div class="fc-top"><div id="fcStatus" class="fc-status"></div><div class="fc-btns"><button type="button" id="fcFollow" class="alt on" title="Keep the map centred on you">Follow me</button><button type="button" id="fcMin" class="alt" aria-label="Collapse or expand the record">▾</button></div></div>
+          <div id="fcBody" class="fc-body"></div>
+        </div>
+      </div>
+      <div class="legend"><span><i class="dot" style="background:var(--ch)"></i>ST Chenchu</span><span><i class="dot" style="background:var(--la)"></i>ST Lambada</span><span><i class="dot sq" style="border-color:#c77dff"></i>RoFR 2011 boundary</span><span><i class="dot sq" style="border-color:#ffd400"></i>RoFR 2019 boundary</span><span><i class="dot sq" style="border-color:#ff5722"></i>RoFR 2023 boundary</span><span><i class="dot sq" style="border-color:#00e5ff"></i>Compartment boundary (Reserve Forest)</span><span><i class="dot sq" style="border-color:#ff4fa3"></i>Beat boundary (names when zoomed in)</span><span>Point size grows with area. Click a point or boundary for details. Layer button (top right) switches imagery and turns points / boundaries on or off; ⛶ for full screen.</span></div>
+      <div class="hist noprint" id="histBox">
+        <label>Historical imagery<select id="histSrc"><option value="">Off (current imagery)</option><option value="carto">Cartosat map (2005–2007, 2.5 m)</option><option value="wb">Esri Wayback archive (2014 → today, sharp)</option><option value="ls1990">Landsat 5 · 1989–1992 (30 m)</option><option value="ls1973">Landsat 1 · 27 Feb 1973 (60 m, false colour)</option></select></label>
+        <label id="histWbL" hidden>Archive release<select id="histWb"></select></label>
+                <label id="histOpL" hidden>Opacity <input type="range" id="histOp" min="0" max="100" value="100"></label>
+        <span class="note" id="histNote"></span>
+      </div>
+      <div class="legend" id="locMsg" aria-live="polite"></div>
+      <div class="legend noprint"><label class="kmlup">Overlay another KML file on the map <input type="file" id="kmlFile" accept=".kml,application/vnd.google-earth.kml+xml"></label><span id="kmlMsg"></span></div>
+    </section>
+  </section>
+
+  <section class="view" id="v_records" hidden>
+    <section class="card">
+      <h2>Beneficiary register <span class="noprint" style="display:flex;gap:6px"><button id="pdfReg" type="button">Download PDF</button><button class="alt" id="expReg" type="button">Export CSV (all columns)</button></span></h2>
+      <div class="scroll"><table id="reg"></table></div>
+      <div class="pager"><span id="pinfo"></span><button class="alt" id="prev" type="button">‹ Prev</button><button class="alt" id="next" type="button">Next ›</button>
+        <select id="psize" aria-label="Rows per page"><option>25</option><option selected>50</option><option>100</option><option value="100000">All</option></select></div>
+      <p class="note noprint">Click a row to see that title on the map.</p>
+    </section>
+  </section>
+
+  <section class="view" id="v_reports" hidden>
+    <section class="kpis" id="kpis2"></section>
+    <section class="card">
+      <h2>Summary report <span class="noprint" style="display:flex;gap:6px"><button id="pdfSum" type="button">Download PDF</button><button class="alt" id="expSum" type="button">Export CSV</button></span></h2>
+      <div class="tabs noprint" id="sumTabs"></div>
+      <div class="scroll"><table id="sum"></table></div>
+    </section>
+    <section class="card">
+      <h2>Range × Community × Year</h2>
+      <div class="scroll"><table id="cross"></table></div>
+    </section>
+    <section class="card noprint">
+      <h2>Data quality checks</h2>
+      <ul class="dq" id="dq"></ul>
+    </section>
+  </section>
+</div>
+<div class="passbox" id="passBox" hidden><form id="passForm" role="dialog" aria-modal="true" aria-labelledby="passT">
+  <h2 id="passT">Enter passcode</h2><p class="note">The RoFR register is protected. Ask the ATR office for the passcode.</p>
+  <input type="password" id="passIn" autocomplete="off" placeholder="Passcode" aria-label="Passcode"><button type="submit" id="passBtn">Open register</button><div class="passerr" id="passErr" aria-live="polite"></div>
+</form></div>
+<footer>Source: RoFR register (Google Sheet “ROFR”), Amrabad Tiger Reserve. Map imagery © Google / Esri, Maxar; street map © OpenStreetMap contributors.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+/* The Google Sheet is Restricted: the page reads it through this script, after the passcode (apps-script/Code.gs).
+   Never put register rows or claim boundaries in this file, because the file is public. */
+const API_URL='https://script.google.com/macros/s/AKfycbwFKc5798CXoGdth94v08pzv0AXYTaHFMvNJqOmKoAiKyYZ9CQzAClmQcJMtJrgZg6G/exec';
+/* Esri World Imagery Wayback releases [release date, release id]; refreshed from Esri's config when online */
+let WAYBACK=__WAYBACK__;
+/* Forest boundaries: [attributes,[[ring,...],...]]; rings are delta-encoded integer lng/lat ×1e5, simplified to ~6 m */
+const ADMIN_CIRCLE=__CIRCLE__;
+const ADMIN_BEAT=__BEAT__;
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const AREA_C=[['< 0.5',0,.5],['0.5 – 1',.5,1],['1 – 2',1,2],['2 – 3',2,3],['3 – 5',3,5],['5 +',5,1e9]];
+const AGE_G=[['< 30',0,30],['30 – 39',30,40],['40 – 49',40,50],['50 – 59',50,60],['60 +',60,200],['Unknown',-1,0]];
+const tidy=s=>String(s??'').trim().replace(/\s+/g,' ');
+function norm(r){
+  const caste=tidy(r.Caste), area=parseFloat(r.Area_acres)||0, age=parseInt(r.Age);
+  const fid=(String(r.Photo_url||'').match(/\/d\/([\w-]+)/)||[])[1]||'';
+  const areaC=(AREA_C.find(c=>area>=c[1]&&area<c[2])||AREA_C[0])[0];
+  const ageG=isNaN(age)?'Unknown':AGE_G.find(g=>age>=g[1]&&age<g[2])[0];
+  return {id:tidy(r.ROFR_ID),div:tidy(r.Division),rng:tidy(r.Range),sec:tidy(r.Section),beat:tidy(r.Beat),comp:tidy(r.Compt_No),
+    name:tidy(r.Name),father:tidy(r.Father_name),age:isNaN(age)?'':age,ageG,caste,tribe:/chenchu/i.test(caste)?'ST Chenchu':/lambad/i.test(caste)?'ST Lambada':(caste||'Not recorded'),
+    patta:tidy(r.Patta_No),year:tidy(r.Year)||'Not recorded',photo:tidy(r.Photo_url),fid,area,areaC,dist:/sagar/i.test(r.Division)?'Nalgonda':/achampet|amrabad/i.test(r.Division)?'Nagarkurnool':(tidy(r.District)||'Not recorded'),gp:tidy(r.Grampanchayat),mandal:tidy(r.Mandal),hab:tidy(r.Habitation),
+    lat:parseFloat(r.Latitude),lng:parseFloat(r.Longitude),_raw:r};
+}
+let ALL=[],F=[];
+const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG']];
+const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0])};
+
+/* ---------- map ---------- */
+const map=L.map('map',{preferCanvas:true}).setView([16.28,78.75],10);
+const gSat=L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{subdomains:'0123',maxZoom:20,attribution:'Imagery © Google'});
+const eSat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar'});
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+gSat.addTo(map);
+/* Offline map: Sentinel-2 colour (added under every map by atr-guard.js), Cartosat-1 from zoom 15 (both built into the ATR-DBMS app), then the Esri and Google tiles saved on this
+   phone (areas viewed online before) on top. Chosen by itself when the connection drops, until the user picks a map. */
+const offMap=L.layerGroup([
+  L.tileLayer('cartosat/{z}/{x}/{y}.webp',{zIndex:1,minZoom:15,maxZoom:20,minNativeZoom:9,maxNativeZoom:15,bounds:L.latLngBounds([[15.76,77.76],[17.11,79.48]]),attribution:'Cartosat-1 (ISRO/NRSC)'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{zIndex:2,maxZoom:19,attribution:'Imagery © Esri, Maxar'}),
+  L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{zIndex:3,subdomains:'0123',maxZoom:20,attribution:'Imagery © Google'})]);
+let baseAuto=true,offFrom=null;
+function autoBase(off){
+  if(!baseAuto)return;
+  if(off){if(map.hasLayer(offMap))return;offFrom=[gSat,eSat,osm].find(l=>map.hasLayer(l))||gSat;map.removeLayer(offFrom);offMap.addTo(map);}
+  else if(map.hasLayer(offMap)){map.removeLayer(offMap);(offFrom||gSat).addTo(map);}
+}
+if(!navigator.onLine)autoBase(true);
+addEventListener('offline',()=>autoBase(true));addEventListener('online',()=>autoBase(false));
+{let fails=0;[gSat,eSat].forEach(l=>{l.on('tileerror',()=>{if(window.ATRApp&&++fails>=6)autoBase(true);});l.on('tileload',()=>{fails=0;});});}
+/* ---------- historical imagery ---------- */
+map.createPane('hist');map.getPane('hist').style.zIndex=250;
+let histL=null;
+function fillWb(){const sel=$('histWb'),cur=sel.value;const list=[...WAYBACK].sort((a,b)=>b[0].localeCompare(a[0]));
+  sel.innerHTML=list.map(([d,id],i)=>`<option value="${id}">${d}${i===list.length-1?' (oldest)':i===0?' (latest)':''}</option>`).join('');
+  sel.value=cur&&list.some(x=>String(x[1])===cur)?cur:String(list[list.length-1][1])}
+fillWb();
+fetch('https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json').then(r=>r.json()).then(c=>{const l=Object.entries(c).map(([k,v])=>[(String(v.itemTitle).match(/\d{4}-\d{2}-\d{2}/)||[''])[0],+k]).filter(x=>x[0]);if(l.length>=WAYBACK.length){WAYBACK=l;fillWb()}}).catch(()=>{});
+/* Landsat archive scenes over the reserve (Esri Landsat image services), drawn tile by tile */
+const LS={
+  ls1990:{svc:'MS',ids:[3101186,3101185,3101154],rf:'Natural Color with DRA',max:14,note:'Landsat 5 scenes of 21 Nov 1989 (west) and 6 Nov 1992 (east); 30 m pixels.'},
+  ls1973:{svc:'MS',ids:[3109411],rf:'Natural Color with DRA',max:13,note:'Landsat 1 scene of 27 Feb 1973; 60 m pixels. This old sensor had no blue band, so colours are false (vegetation looks purple/blue).'}};
+const LandsatLayer=L.TileLayer.extend({getTileUrl(c){const W=20037508.342789244,s=2*W/2**c.z,x0=-W+c.x*s,y1=W-c.y*s,o=this.options;
+  return `https://landsat2.arcgis.com/arcgis/rest/services/Landsat/${o.svc}/ImageServer/exportImage?bbox=${x0},${y1-s},${x0+s},${y1}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&renderingRule=${encodeURIComponent(JSON.stringify({rasterFunction:o.rf}))}&mosaicRule=${encodeURIComponent(JSON.stringify({mosaicMethod:'esriMosaicLockRaster',lockRasterIds:o.ids}))}&f=image`}});
+function setHist(){if(histL){map.removeLayer(histL);histL=null}
+  const src=$('histSrc').value;$('histWbL').hidden=src!=='wb';$('histOpL').hidden=!src;
+  const op=$('histOp').value/100;
+  if(src==='wb'){const id=$('histWb').value,d=$('histWb').selectedOptions[0]?.textContent||'';
+    histL=L.tileLayer(`https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`,{pane:'hist',maxZoom:20,maxNativeZoom:19,opacity:op,attribution:'Esri World Imagery Wayback'});
+    $('histNote').textContent=`Showing Esri archive as published on ${d.replace(/ \(.*\)/,'')}. Photos in a release may have been taken earlier than its date. Use the opacity slider to compare with today's imagery.`}
+  else if(src==='carto'){histL=L.tileLayer('cartosat/{z}/{x}/{y}.webp',{pane:'hist',minZoom:0,maxZoom:20,minNativeZoom:9,maxNativeZoom:15,bounds:L.latLngBounds([[15.76,77.76],[17.11,79.48]]),opacity:op,attribution:'Cartosat-1 (ISRO/NRSC)'});
+    $('histNote').textContent='Cartosat-1 black & white imagery, 29 scenes taken Nov 2005 – Apr 2007, merged into one layer. Use the opacity slider to compare with today.';
+    if(!map.getBounds().intersects(histL.options.bounds)||map.getZoom()<9)map.fitBounds(histL.options.bounds)}
+  else if(LS[src]){const o=LS[src];histL=new LandsatLayer('',{pane:'hist',svc:o.svc,ids:o.ids,rf:o.rf,maxZoom:20,maxNativeZoom:o.max,opacity:op,attribution:'Landsat (USGS/NASA) via Esri'});
+    $('histNote').textContent=o.note+' Use the opacity slider to compare with today.';if(map.getZoom()>o.max+2)map.setZoom(o.max+1)}
+  else $('histNote').textContent='';
+  if(histL)histL.addTo(map)}
+$('histSrc').onchange=setHist;$('histWb').onchange=setHist;
+$('histOp').oninput=()=>{if(histL)histL.setOpacity($('histOp').value/100)};
+const CLAIM_SETS=[{year:'2011',label:'RoFR 2011 boundaries',color:'#c77dff'},{year:'2019',label:'RoFR 2019 boundaries',color:'#ffd400'},{year:'2023',label:'RoFR 2023 boundaries',color:'#ff5722'}];
+CLAIM_SETS.forEach(s=>s.layer=L.layerGroup().addTo(map));
+const lc=L.control.layers({'Google satellite (hybrid)':gSat,'Esri World Imagery':eSat,'Street map':osm,'Offline: saved satellite + Cartosat':offMap},Object.fromEntries(CLAIM_SETS.map(s=>[s.label,s.layer])),{position:'topright',collapsed:true}).addTo(map);
+lc.getContainer().addEventListener('click',e=>{if(e.target.type==='radio')baseAuto=false;});
+L.control.scale({imperial:false}).addTo(map);
+/* forest boundary layers (drawn underneath titles and claims) */
+const decRing=f=>{const o=[];let x=0,y=0;for(let i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];o.push([y/1e5,x/1e5])}return o};
+const inLL=(la,ln,ring)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [yi,xi]=ring[i],[yj,xj]=ring[j];if((yi>la)!==(yj>la)&&ln<(xj-xi)*(la-yi)/(yj-yi)+xi)c=!c}return c};
+function adminPopup(pl){const a=pl._attrs,ll=pl._ll;
+  const inside=F.filter(r=>!isNaN(r.lat)&&ll.some(rs=>inLL(r.lat,r.lng,rs[0])&&!rs.slice(1).some(h=>inLL(r.lat,r.lng,h))));
+  return `<div class="pop"><h3>${esc(pl._label)}${a.Compartment?' · Compt. '+esc(a.Compartment):''}</h3><table>${Object.entries(a).map(([k,v])=>`<tr><td style="color:#5d6b62">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}
+    <tr><td style="color:#5d6b62">RoFR titles inside</td><td><b>${inside.length}</b>${inside.length?' · '+fmt(inside.reduce((s,r)=>s+r.area,0),2)+' ac':''}</td></tr></table>${filtersActive()?'<span class="note">Count follows the active filters.</span>':''}</div>`}
+function adminLayer(data,label,style){const g=L.featureGroup();
+  for(const [attrs,polys] of data){const ll=polys.map(rs=>rs.map(decRing));const pl=L.polygon(ll,style);pl._attrs=attrs;pl._label=label;pl._ll=ll;
+    pl.bindTooltip(esc(label)+(attrs.Compartment?' · Compt. '+esc(attrs.Compartment):attrs.Beat?' · '+esc(attrs.Beat):''),{sticky:true});pl.bindPopup(()=>adminPopup(pl),{maxWidth:300});pl.addTo(g)}
+  return g}
+const BEAT_COLOR='#ff4fa3';
+const circleL=adminLayer(ADMIN_CIRCLE,'Compartment boundary (Reserve Forest)',{color:'#00e5ff',weight:1.6,fillColor:'#00e5ff',fillOpacity:.02}).addTo(map);
+lc.addOverlay(circleL,'Compartment boundary (Reserve Forest)');
+/* beats: a clickable fill at the very back (used where the compartment layer is off), an outline above the compartments, and names from zoom 12 */
+const beatFill=adminLayer(ADMIN_BEAT,'Beat boundary',{stroke:false,fillColor:BEAT_COLOR,fillOpacity:.02});
+const beatLine=L.featureGroup(beatFill.getLayers().map(p=>L.polygon(p._ll,{color:BEAT_COLOR,weight:2.6,fill:false,interactive:false})));
+const beatNames=L.layerGroup();
+const beatL=L.layerGroup([beatFill,beatLine,beatNames]).addTo(map);
+lc.addOverlay(beatL,'Beat boundary');
+/* a point inside the beat for its name: middle of the widest stretch, tried on 9 lines across the part with most points */
+function beatCentre(ll){const ring=ll.map(rs=>rs[0]).sort((a,b)=>b.length-a.length)[0];
+  const ys=ring.map(p=>p[0]),lo=Math.min(...ys),hi=Math.max(...ys);let best=null;
+  for(let k=1;k<10;k++){const y=lo+(hi-lo)*k/10,xs=[];
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [yi,xi]=ring[i],[yj,xj]=ring[j];if((yi>y)!==(yj>y))xs.push((xj-xi)*(y-yi)/(yj-yi)+xi)}
+    xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2){const w=xs[i+1]-xs[i];if(!best||w>best.w)best={w,ll:[y,(xs[i]+xs[i+1])/2]}}}
+  return best.ll}
+beatFill.eachLayer(p=>p._centre=beatCentre(p._ll));
+function drawBeatNames(){beatNames.clearLayers();if(map.getZoom()<12||!map.hasLayer(beatL))return;const vb=map.getBounds();
+  beatFill.eachLayer(p=>{if(vb.contains(p._centre))beatNames.addLayer(L.marker(p._centre,{interactive:false,keyboard:false,icon:L.divIcon({className:'beatname',html:`<span>${esc(p._attrs.Beat)}</span>`,iconSize:[0,0]})}))})}
+function stackAdmin(){if(map.hasLayer(beatL))beatLine.bringToBack();if(map.hasLayer(circleL))circleL.bringToBack();if(map.hasLayer(beatL))beatFill.bringToBack()}
+stackAdmin();drawBeatNames();map.on('moveend',drawBeatNames);
+map.on('overlayadd',e=>{if(e.layer===circleL||e.layer===beatL)stackAdmin();if(e.layer===beatL)drawBeatNames()});
+const layer=L.layerGroup().addTo(map);lc.addOverlay(layer,'RoFR title points');const markers={};let lastPts=[],needFit=true;
+function doFit(){if(!needFit||$('v_map').hidden)return;map.invalidateSize();if(lastPts.length)map.fitBounds(lastPts,{padding:[30,30],maxZoom:16});needFit=false}
+const FS=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','fsbtn leaflet-bar');b.type='button';b.title='Full screen map';b.textContent='⛶';
+  L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);toggleFS()});return b}});
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
+function setFsMode(on){const c=$('mapCard');if(on===c.classList.contains('fsmode'))return;c.classList.toggle('fsmode',on);document.body.classList.toggle('fslock',on);
+  if(on)history.pushState({fsmode:1},'');else if(history.state&&history.state.fsmode)history.back();setTimeout(()=>map.invalidateSize(),150)}
+let fsNative=false;
+function toggleFS(){const c=$('mapCard');
+  if(c.classList.contains('fsmode')||fsEl()){setFsMode(false);if(fsEl())try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(_){}return}
+  setFsMode(true);
+  const req=c.requestFullscreen||c.webkitRequestFullscreen;
+  if(req&&(document.fullscreenEnabled||document.webkitFullscreenEnabled))try{const p=req.call(c);fsNative=true;if(p&&p.catch)p.catch(()=>{fsNative=false})}catch(_){fsNative=false}}
+window.addEventListener('popstate',()=>{if($('mapCard').classList.contains('fsmode')){if(fsEl()){fsNative=false;try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(_){}}$('mapCard').classList.remove('fsmode');document.body.classList.remove('fslock');setTimeout(()=>map.invalidateSize(),150)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mapCard').classList.contains('fsmode'))setFsMode(false)});
+new FS().addTo(map);
+/* current location / field mode: shows the RoFR record you are standing in (or the nearest one) */
+const meLayer=L.layerGroup().addTo(map),hlLayer=L.layerGroup().addTo(map);let watching=false,firstFix=true,follow=true,locBtn,curKey='',lastFix=null;
+function setLiveUI(on){locBtn?.classList.toggle('on',on);$('liveBtn').classList.toggle('on',on);$('liveBtn').textContent=on?'Stop live location':'Start live location';$('fieldCard').hidden=!on}
+function startLive(){if(!navigator.geolocation){$('locMsg').textContent='This browser cannot share location.';return}
+  watching=true;firstFix=true;follow=true;curKey='';$('fcFollow').classList.add('on');setLiveUI(true);
+  $('fcStatus').textContent='Finding your location… (allow location access if asked)';$('fcBody').innerHTML='';$('locMsg').textContent='';
+  map.locate({watch:true,enableHighAccuracy:true,setView:false,maximumAge:5000,timeout:30000});$('mapCard').scrollIntoView({behavior:'smooth',block:'start'})}
+function stopLive(){map.stopLocate();meLayer.clearLayers();hlLayer.clearLayers();watching=false;setLiveUI(false);$('locMsg').textContent=''}
+const toggleLive=()=>watching?stopLive():startLive();
+const LOC=L.Control.extend({options:{position:'topleft'},onAdd(){const b=locBtn=L.DomUtil.create('button','fsbtn leaflet-bar locbtn');b.type='button';b.title='Live location';b.setAttribute('aria-label','Live location');
+  b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>';
+  L.DomEvent.on(b,'click',e=>{L.DomEvent.stop(e);toggleLive()});return b}});
+new LOC().addTo(map);
+$('liveBtn').onclick=toggleLive;
+$('fcFollow').onclick=()=>{follow=!follow;$('fcFollow').classList.toggle('on',follow);if(follow&&lastFix)centerOnMe(lastFix,Math.max(map.getZoom(),17),true)};
+$('fcMin').onclick=()=>{const c=$('fieldCard').classList.toggle('min');$('fcMin').textContent=c?'▴':'▾'};
+map.on('dragstart',()=>{if(watching&&follow){follow=false;$('fcFollow').classList.remove('on')}});
+const distM=(a,b)=>{const R=6371000,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const fmtD=m=>m<1000?Math.round(m)+' m':fmt(m/1000,2)+' km';
+const bearing=(a,b)=>{const t=Math.PI/180,y=Math.sin((b[1]-a[1])*t)*Math.cos(b[0]*t),x=Math.cos(a[0]*t)*Math.sin(b[0]*t)-Math.sin(a[0]*t)*Math.cos(b[0]*t)*Math.cos((b[1]-a[1])*t);return ['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((Math.atan2(y,x)/t)+360)%360/45)%8]};
+function inRing(x,y,ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+/* keep the blue dot above the record card */
+function centerOnMe(ll,z,anim){const h=$('fieldCard').hidden?0:$('fieldCard').offsetHeight;const pt=map.project(ll,z).add([0,h/2]);map.setView(map.unproject(pt,z),z,{animate:anim})}
+function highlight(p,r){hlLayer.clearLayers();if(p)L.polygon(p.ll,{color:'#fff',weight:4,fill:false,dashArray:'2 6',interactive:false}).addTo(hlLayer);
+  if(r&&!isNaN(r.lat))L.circleMarker([r.lat,r.lng],{radius:14,color:'#fff',weight:3,fill:false,interactive:false}).addTo(hlLayer)}
+map.on('locationfound',e=>{const ll=[e.latlng.lat,e.latlng.lng];lastFix=e.latlng;meLayer.clearLayers();
+  L.circle(e.latlng,{radius:e.accuracy,color:'#1a73e8',weight:1,fillColor:'#1a73e8',fillOpacity:.12,interactive:false}).addTo(meLayer);
+  L.circleMarker(e.latlng,{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).bindPopup(`<b>You are here</b><br>${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}<br>Accuracy ± ${fmtD(e.accuracy)}`).addTo(meLayer);
+  /* field lookup ignores the filters: every record and boundary counts */
+  const ins=POLYS.filter(p=>p.rings.length&&inRing(e.latlng.lng,e.latlng.lat,p.rings[0]));
+  const inside=ins.find(p=>p.rec)||ins[0]||null;
+  let best=null,bd=1e12;for(const r of ALL){if(isNaN(r.lat))continue;const d=distM(ll,[r.lat,r.lng]);if(d<bd){bd=d;best=r}}
+  const pos=`<div class="note">Your position ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)} · accuracy ± ${fmtD(e.accuracy)}</div>`;
+  let key,status,body;
+  if(inside){const r=inside.rec;key='p'+POLYS.indexOf(inside);
+    status=`<span class="in">You are inside a ${esc(inside.set.year)} RoFR claim</span><br><b>${esc(inside.name)}</b>${ins.length>1?` <span class="note">(+${ins.length-1} overlapping)</span>`:''}${pos}`;
+    body=r?popup(r).replace('</h3>',`</h3><div style="color:#7a5a00;margin-bottom:4px">${esc(inside.set.label)} · mapped area ${fmt(inside.acres,2)} ac</div>`):polyPopup(inside);highlight(inside,r)}
+  else if(best){key='r'+best.id;const bt=bearing(ll,[best.lat,best.lng]);
+    status=`<span class="near">Not inside a claim · nearest title</span><br><b>${esc(best.name)}</b> is ${fmtD(bd)} to the ${bt}${pos}`;
+    body=popup(best);const bp=POLYS.find(p=>p.rec===best);highlight(bp,best)}
+  else{key='none';status='No RoFR records loaded yet.'+pos;body=''}
+  $('fcStatus').innerHTML=status;
+  if(key!==curKey){$('fcBody').innerHTML=body;curKey=key;if(navigator.vibrate&&inside)try{navigator.vibrate(80)}catch(_){}}
+  if(firstFix){centerOnMe(e.latlng,Math.max(map.getZoom(),17),false);firstFix=false}else if(follow)centerOnMe(e.latlng,map.getZoom(),true);});
+map.on('locationerror',e=>{if(!watching)return;
+  if(e.code===1){stopLive();$('locMsg').textContent='Location permission was denied. Allow location for this site in the browser settings and try again. Location works only on the https website.';return}
+  /* weak GPS or timeout: keep watching and say so */
+  const n=$('fcStatus').querySelector('.gpswarn');if(n)n.remove();
+  $('fcStatus').insertAdjacentHTML('beforeend','<div class="note gpswarn" style="color:#a33">GPS signal weak, still trying…</div>')});
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!fsEl()&&fsNative){fsNative=false;setFsMode(false)}setTimeout(()=>map.invalidateSize(),200)}));
+const col=t=>t==='ST Chenchu'?'#0d6b38':t==='ST Lambada'?'#f0a800':'#7a5af5';
+function popup(r){
+  const KNOWN=new Set(['ROFR_ID','Division','Range','Section','Beat','Compt_No','Name','Father_name','Age','Caste','Patta_No','Year','Photo_url','Passbook_Photo','Area_acres','District','Grampanchayat','Mandal','Habitation','Latitude','Longitude']);
+  const extra=Object.entries(r._raw).filter(([k,v])=>!KNOWN.has(k)&&tidy(v)).map(([k,v])=>[k.replace(/_/g,' '),tidy(v)]);
+  const rows=[['ROFR ID',r.id],['Year',r.year],['Father',r.father],['Age',r.age],['Community',r.caste],['Patta No.',r.patta],['Area',fmt(r.area,2)+' acres'],['Habitation',r.hab],['Mandal / GP',r.mandal+' / '+r.gp],['Range / Section',r.rng+' / '+r.sec],['Beat / Compt.',r.beat+' / '+r.comp],['Lat, Long',r.lat+', '+r.lng],...extra];
+  return `<div class="pop"><h3>${esc(r.name)}</h3><table>${rows.map(x=>`<tr><td style="color:#5d6b62">${x[0]}</td><td><b>${esc(x[1])}</b></td></tr>`).join('')}</table>`+
+   (r.fid?`<img src="https://drive.google.com/thumbnail?id=${esc(r.fid)}&sz=w400" alt="Passbook photo" onerror="this.remove()">`:'')+
+   (r.photo?`<a href="${esc(r.photo)}" target="_blank" rel="noopener">Open passbook photo ↗</a> · `:'')+
+   `<a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" rel="noopener">Google Maps ↗</a></div>`;
+}
+/* ---------- KML boundaries ---------- */
+const nkey=s=>String(s||'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+function ringAcres(ring){const R=6378137,toR=Math.PI/180;let a=0;const lat0=ring.reduce((s,p)=>s+p[1],0)/ring.length*toR;
+  for(let i=0;i<ring.length;i++){const [x1,y1]=ring[i],[x2,y2]=ring[(i+1)%ring.length];a+=(x1*toR*Math.cos(lat0)*R)*(y2*toR*R)-(x2*toR*Math.cos(lat0)*R)*(y1*toR*R)}
+  return Math.abs(a/2)/4046.856;}
+const decLL=f=>{const o=[];let x=0,y=0;for(let i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];o.push([x/1e5,y/1e5])}return o};
+function mkPoly(set,id,name,rings){const ll=rings.map(r=>r.map(p=>[p[1],p[0]]));const c=rings[0].reduce((s,p)=>[s[0]+p[1]/rings[0].length,s[1]+p[0]/rings[0].length],[0,0]);
+  return {set,id,name,rings,ll,c,acres:rings.length?ringAcres(rings[0]):0,rec:null}}
+const [S11,S19,S23]=CLAIM_SETS;
+/* Claim boundaries come with the register. p2019: [name,[ring of [lng,lat],...]]; p2011 and p2023: [patta or ID, name, [delta-encoded ring,...]] */
+let POLYS=[];
+function setClaims(c){if(!c)return;POLYS=[...(c.p2011||[]).map(([id,name,rs])=>mkPoly(S11,id,name,rs.map(decLL))),...(c.p2019||[]).map(([name,rings])=>mkPoly(S19,'',name,rings)),...(c.p2023||[]).map(([id,name,rs])=>mkPoly(S23,id,name,rs.map(decLL)))]}
+function linkPolys(){const byName=new Map(),byPatta=new Map();
+  ALL.forEach(r=>{const k=nkey(r.name);byName.set(k,[...(byName.get(k)||[]),r]);if(r.patta&&r.patta!=='-')byPatta.set(r.patta.toUpperCase(),[...(byPatta.get(r.patta.toUpperCase())||[]),r])});
+  const near=(p,c)=>c.reduce((b,r)=>((r.lat-p.c[0])**2+(r.lng-p.c[1])**2)<((b.lat-p.c[0])**2+(b.lng-p.c[1])**2)?r:b);
+  for(const p of POLYS){let c=p.id?byPatta.get(String(p.id).toUpperCase())||[]:[];
+    if(!c.length&&p.name){const n=byName.get(nkey(p.name))||[];c=n.filter(r=>r.year===p.set.year);if(!c.length)c=n}
+    p.rec=c.length?near(p,c):null;if(!p.name&&p.rec)p.name=p.rec.name;if(!p.name)p.name=p.id||'Unnamed polygon'}}
+function polyPopup(p){const tag=`<div style="color:#7a5a00;margin-bottom:4px">${esc(p.set.label)} · mapped area ${fmt(p.acres,2)} ac${p.id?' · '+esc(p.id):''}</div>`;
+  return p.rec?popup(p.rec).replace('</h3>','</h3>'+tag):`<div class="pop"><h3>${esc(p.name)}</h3>${tag}<span style="color:#7a5a00">No matching record in the RoFR sheet.</span></div>`}
+function filtersActive(){return FILT.some(([,id])=>$(id).value)||$('f_q').value.trim()}
+function drawPolys(){CLAIM_SETS.forEach(s=>s.layer.clearLayers());const inF=new Set(F.map(r=>r.id)),act=filtersActive();let n=0;
+  for(const p of POLYS){if(p.rec?!inF.has(p.rec.id):act)continue;n++;
+    L.polygon(p.ll,{color:p.set.color,weight:2,fillColor:p.set.color,fillOpacity:.14}).bindPopup(()=>polyPopup(p),{maxWidth:280}).bindTooltip(esc(p.name)+' · '+p.set.year).addTo(p.set.layer)}
+  return n;}
+/* overlay any KML the user picks */
+function parseKML(txt){const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.querySelector('parsererror'))throw new Error('Not a valid KML file');
+  const g=L.featureGroup();const pc=s=>s.trim().split(/\s+/).map(x=>{const a=x.split(',').map(Number);return [a[1],a[0]]}).filter(a=>!isNaN(a[0])&&!isNaN(a[1]));
+  for(const pm of doc.getElementsByTagName('Placemark')){const nm=pm.getElementsByTagName('name')[0]?.textContent||'';
+    for(const poly of pm.getElementsByTagName('Polygon'))L.polygon([...poly.getElementsByTagName('coordinates')].map(c=>pc(c.textContent)),{color:'#00e5ff',weight:2,fillOpacity:.1}).bindTooltip(esc(nm)).addTo(g);
+    for(const ln of pm.getElementsByTagName('LineString'))L.polyline(pc(ln.getElementsByTagName('coordinates')[0].textContent),{color:'#00e5ff',weight:2}).bindTooltip(esc(nm)).addTo(g);
+    for(const pt of pm.getElementsByTagName('Point'))L.circleMarker(pc(pt.getElementsByTagName('coordinates')[0].textContent)[0],{radius:5,color:'#00e5ff'}).bindTooltip(esc(nm)).addTo(g);}
+  return g;}
+$('kmlFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const g=parseKML(await f.text());if(!g.getLayers().length)throw new Error('No shapes found in the file');g.addTo(map);lc.addOverlay(g,'Uploaded: '+esc(f.name));map.fitBounds(g.getBounds(),{padding:[20,20]});$('kmlMsg').textContent=`Added ${g.getLayers().length} shapes from ${f.name}. Use the layer button to hide it.`}
+  catch(err){$('kmlMsg').textContent='Could not read that file: '+err.message+'. Only .kml (not .kmz) is supported.'}e.target.value=''};
+
+function drawMap(fit){
+  layer.clearLayers();
+  const pts=[];
+  for(const r of F){ if(isNaN(r.lat)||isNaN(r.lng))continue;
+    const m=L.circleMarker([r.lat,r.lng],{radius:4+Math.min(8,Math.sqrt(r.area)*3),color:'#fff',weight:1.2,fillColor:col(r.tribe),fillOpacity:.9});
+    m.bindPopup(()=>popup(r),{maxWidth:280});m.bindTooltip(esc(r.name)+' · '+fmt(r.area,2)+' ac');
+    m.addTo(layer);markers[r.id]=m;pts.push([r.lat,r.lng]);}
+  lastPts=pts;if(fit)needFit=true;doFit();const np=drawPolys();$('mapCount').textContent=`${fmt(pts.length)} title points · ${fmt(np)} claim boundaries`;
+}
+
+/* ---------- charts ---------- */
+Chart.defaults.font.family='Figtree,system-ui,sans-serif';Chart.defaults.color='#3d4a41';
+const C={};
+function chart(id,cfg){if(C[id]){C[id].data=cfg.data;C[id].update();return}C[id]=new Chart($(id),cfg)}
+const group=(arr,k)=>{const m=new Map();for(const r of arr){const g=m.get(r[k])||{n:0,a:0,ch:0,la:0,hh:new Set()};g.n++;g.a+=r.area;if(r.tribe==='ST Chenchu')g.ch++;else if(r.tribe==='ST Lambada')g.la++;g.hh.add(r.hab);m.set(r[k],g)}return m};
+const sortKeys=(m,k)=>k==='year'?[...m.keys()].sort((a,b)=>(parseInt(a)||0)-(parseInt(b)||0)):ORDER[k]?ORDER[k].filter(x=>m.has(x)):[...m.keys()].sort((a,b)=>m.get(b).n-m.get(a).n);
+function drawCharts(){
+  const t=group(F,'tribe'),tk=[...t.keys()];
+  chart('c_tribe',{type:'doughnut',data:{labels:tk,datasets:[{data:tk.map(k=>t.get(k).n),backgroundColor:tk.map(col),borderColor:'#fff'}]},options:{maintainAspectRatio:false,cutout:'58%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw} titles, ${fmt(t.get(c.label).a,1)} ac`}}}}});
+  const a=group(F,'areaC'),ak=AREA_C.map(x=>x[0]);
+  chart('c_area',{type:'bar',data:{labels:ak,datasets:[{label:'Titles',data:ak.map(k=>a.get(k)?.n||0),backgroundColor:'#e1b12c',borderRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+  const g=group(F,'rng'),gk=sortKeys(g,'rng');
+  chart('c_rng',{type:'bar',data:{labels:gk,datasets:[{label:'Titles',data:gk.map(k=>g.get(k).n),backgroundColor:'#0d6b38',borderRadius:4,yAxisID:'y'},{label:'Area (acres)',data:gk.map(k=>+g.get(k).a.toFixed(2)),backgroundColor:'#e1b12c',borderRadius:4,yAxisID:'y1'}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'Titles'}},y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'Acres'}}}}});
+  const hbar=(id,k,top)=>{const m=group(F,k),ks=sortKeys(m,k).slice(0,top);chart(id,{type:'bar',data:{labels:ks,datasets:[{label:'Titles',data:ks.map(x=>m.get(x).n),backgroundColor:'#0d6b38',borderRadius:3}]},options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:c=>fmt(m.get(c.label).a,2)+' acres'}}},scales:{x:{beginAtZero:true,ticks:{precision:0}},y:{ticks:{autoSkip:false,font:{size:11}}}}}})};
+  hbar('c_sec','sec',25);hbar('c_mandal','mandal',15);hbar('c_hab','hab',12);
+  const y=group(F,'year'),yk=sortKeys(y,'year');
+  chart('c_year',{type:'bar',data:{labels:yk,datasets:[{label:'Titles',data:yk.map(k=>y.get(k).n),backgroundColor:'#0d6b38',borderRadius:4,yAxisID:'y'},{label:'Area (acres)',data:yk.map(k=>+y.get(k).a.toFixed(2)),backgroundColor:'#e1b12c',borderRadius:4,yAxisID:'y1'}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'Titles'}},y1:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'Acres'}}}}});
+  const ag=group(F,'ageG'),agk=AGE_G.map(x=>x[0]).filter(k=>k!=='Unknown'||ag.has(k));
+  chart('c_age',{type:'bar',data:{labels:agk,datasets:[{label:'ST Chenchu',data:agk.map(k=>F.filter(r=>r.ageG===k&&r.tribe==='ST Chenchu').length),backgroundColor:'#0d6b38'},{label:'ST Lambada',data:agk.map(k=>F.filter(r=>r.ageG===k&&r.tribe==='ST Lambada').length),backgroundColor:'#f0a800'}]},options:{maintainAspectRatio:false,scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true,ticks:{precision:0}}}}});
+}
+
+/* ---------- KPIs ---------- */
+function drawKpis(){
+  const area=F.reduce((s,r)=>s+r.area,0),n=F.length,hab=new Set(F.map(r=>r.hab)).size,ch=F.filter(r=>r.tribe==='ST Chenchu').length,la=F.filter(r=>r.tribe==='ST Lambada').length;
+  const yrs=[...new Set(F.map(r=>r.year))].sort();
+  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders']];
+  $('kpis').innerHTML=$('kpis2').innerHTML=k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+}
+
+/* ---------- summary report ---------- */
+const SUMK=[['rng','Range'],['year','Year'],['dist','District'],['div','Division'],['sec','Section'],['beat','Beat'],['gp','Grampanchayat'],['mandal','Mandal'],['hab','Habitation'],['comp','Compartment'],['tribe','Community'],['areaC','Area class']];
+let sumK='rng',sumRows=[];
+$('sumTabs').innerHTML=SUMK.map(([k,l])=>`<button type="button" data-k="${k}" class="${k===sumK?'on':''}">By ${l}</button>`).join('');
+$('sumTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;sumK=b.dataset.k;[...$('sumTabs').children].forEach(x=>x.classList.toggle('on',x===b));drawSum()};
+function drawSum(){
+  const m=group(F,sumK),ks=sortKeys(m,sumK),lab=SUMK.find(x=>x[0]===sumK)[1],tot=F.reduce((s,r)=>s+r.area,0);
+  sumRows=ks.map((k,i)=>{const g=m.get(k);return [i+1,k,g.n,g.a.toFixed(2),(g.a*0.404686).toFixed(2),(g.a/g.n).toFixed(2),g.ch,g.la,g.hh.size,(tot?g.a/tot*100:0).toFixed(1)]});
+  const H=['S.No',lab,'Titles','Area (ac)','Area (ha)','Avg area (ac)','ST Chenchu','ST Lambada','Habitations','% of area'];
+  const ch=F.filter(r=>r.tribe==='ST Chenchu').length,la=F.filter(r=>r.tribe==='ST Lambada').length;
+  $('sum').innerHTML=`<thead><tr>${H.map((h,i)=>`<th class="${i>1?'n':''}">${h}</th>`).join('')}</tr></thead><tbody>`+
+   sumRows.map(r=>`<tr>${r.map((v,i)=>`<td class="${i>1?'n':''}">${esc(i>1&&i<6&&i!==2?fmt(v,2):v)}</td>`).join('')}</tr>`).join('')+
+   `</tbody><tfoot><tr><td></td><td>Total</td><td class="n">${fmt(F.length)}</td><td class="n">${fmt(tot,2)}</td><td class="n">${fmt(tot*0.404686,2)}</td><td class="n">${F.length?fmt(tot/F.length,2):''}</td><td class="n">${ch}</td><td class="n">${la}</td><td class="n">${new Set(F.map(r=>r.hab)).size}</td><td class="n">100.0</td></tr></tfoot>`;
+  sumH=H;
+  const yrs=sortKeys(group(F,'year'),'year'),rg=group(F,'rng'),rks=sortKeys(rg,'rng');
+  const cell=(rs)=>`<td class="n">${rs.length}</td><td class="n">${fmt(rs.reduce((s,r)=>s+r.area,0),2)}</td>`;
+  const rowsFor=k=>F.filter(r=>r.rng===k);
+  $('cross').innerHTML=`<thead><tr><th rowspan="2">Range</th>${yrs.map(y=>`<th colspan="2" class="n">${esc(y)}</th>`).join('')}<th colspan="2" class="n">ST Chenchu</th><th colspan="2" class="n">ST Lambada</th><th colspan="2" class="n">Total</th></tr><tr>${[...yrs,1,2,3].map(()=>'<th class="n">Titles</th><th class="n">Acres</th>').join('')}</tr></thead><tbody>`+
+    rks.map(k=>{const rs=rowsFor(k);return `<tr><td>${esc(k)}</td>${yrs.map(y=>cell(rs.filter(r=>r.year===y))).join('')}${cell(rs.filter(r=>r.tribe==='ST Chenchu'))}${cell(rs.filter(r=>r.tribe==='ST Lambada'))}${cell(rs)}</tr>`}).join('')+
+    `</tbody><tfoot><tr><td>Total</td>${yrs.map(y=>cell(F.filter(r=>r.year===y))).join('')}${cell(F.filter(r=>r.tribe==='ST Chenchu'))}${cell(F.filter(r=>r.tribe==='ST Lambada'))}${cell(F)}</tr></tfoot>`;
+}
+let sumH=[];
+
+/* ---------- register ---------- */
+const REGC=[['id','ID'],['name','Name'],['father','Father name'],['age','Age'],['tribe','Community'],['patta','Patta No.'],['year','Year'],['area','Area (ac)'],['hab','Habitation'],['mandal','Mandal'],['gp','Grampanchayat'],['dist','District'],['rng','Range'],['sec','Section'],['beat','Beat'],['comp','Compt.']];
+let sortC='id',sortD=1,page=0;
+function sorted(){const num=['id','age','area','comp','year'].includes(sortC);return [...F].sort((a,b)=>{let x=a[sortC],y=b[sortC];if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return (x-y)*sortD}return String(x).localeCompare(String(y))*sortD})}
+function drawReg(){
+  const ps=+$('psize').value,S=sorted(),pages=Math.max(1,Math.ceil(S.length/ps));page=Math.min(page,pages-1);
+  const rows=S.slice(page*ps,page*ps+ps);
+  $('reg').innerHTML=`<thead><tr><th>S.No</th>${REGC.map(([k,l])=>`<th data-k="${k}" class="${['age','area','comp'].includes(k)?'n':''}">${l}${sortC===k?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+   rows.map((r,i)=>`<tr data-id="${esc(r.id)}"><td>${page*ps+i+1}</td>${REGC.map(([k])=>`<td class="${['age','area','comp'].includes(k)?'n':''}">${esc(k==='area'?fmt(r.area,2):r[k])}</td>`).join('')}</tr>`).join('')+'</tbody>'+
+   `<tfoot><tr><td colspan="8">Total: ${fmt(F.length)} titles</td><td class="n">${fmt(F.reduce((s,r)=>s+r.area,0),2)}</td><td colspan="7"></td></tr></tfoot>`;
+  $('pinfo').textContent=`Page ${page+1} of ${pages} · ${fmt(S.length)} records`;
+}
+$('reg').onclick=e=>{const th=e.target.closest('th[data-k]');if(th){const k=th.dataset.k;sortD=sortC===k?-sortD:1;sortC=k;drawReg();return}
+  const tr=e.target.closest('tr[data-id]');if(tr){const m=markers[tr.dataset.id];if(m){needFit=false;location.hash='map';show('map');map.invalidateSize();map.setView(m.getLatLng(),17);setTimeout(()=>m.openPopup(),400)}}};
+$('prev').onclick=()=>{page=Math.max(0,page-1);drawReg()};$('next').onclick=()=>{page++;drawReg()};$('psize').onchange=()=>{page=0;drawReg()};
+
+/* ---------- export / print ---------- */
+function csv(name,head,rows){
+  const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const blob=new Blob(['﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+const stamp=()=>new Date().toISOString().slice(0,10);
+$('expSum').onclick=()=>csv(`RoFR_summary_by_${sumK}_${stamp()}.csv`,sumH,sumRows);
+$('expReg').onclick=()=>{const cols=[...new Set(ALL.flatMap(r=>Object.keys(r._raw)))];csv(`RoFR_register_${stamp()}.csv`,[...cols,'Community (grouped)'],sorted().map(r=>[...cols.map(c=>r._raw[c]),r.tribe]))};
+function filterText(){const a=FILT.filter(([,id])=>$(id).value).map(([k,id])=>$(id).previousSibling.textContent.trim()+': '+$(id).value);if($('f_q').value)a.push('Search: '+$('f_q').value);return a.length?a.join(' · '):'All records (no filters)'}
+$('print').onclick=()=>{ $('printhead').innerHTML=`<b>${esc(document.querySelector('#menu a.on')?.textContent||'')}</b> · <b>Generated:</b> ${new Date().toLocaleString('en-IN')} · <b>Filters:</b> ${esc(filterText())}`;window.print()};
+
+/* ---------- PDF ---------- */
+const imgData=el=>{try{const c=document.createElement('canvas');c.width=el.naturalWidth;c.height=el.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(el,0,0);return c.toDataURL('image/jpeg',.92)}catch(e){return null}};
+const pdfTxt=s=>String(s??'').replace(/[^\x20-\x7E\u00A0-\u00FF\u2013\u2014]/g,'');
+function pdfDoc(title,landscape){
+  const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:landscape?'landscape':'portrait',unit:'mm',format:'a4'});
+  const W=doc.internal.pageSize.getWidth();
+  const header=()=>{doc.setFillColor(13,107,56);doc.rect(0,0,W,30,'F');doc.setFillColor(225,177,44);doc.rect(0,30,W,1.4,'F');
+    const a=imgData($('logoTG')),b=imgData($('logoATR'));if(a)doc.addImage(a,'JPEG',8,3,24,24);if(b)doc.addImage(b,'JPEG',W-32,3,24,24);
+    doc.setTextColor(255);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('Government of Telangana · Forest Department',W/2,8,{align:'center'});
+    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Recognition of Forest Rights (RoFR) – '+title,W/2,16,{align:'center'});
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(255,233,168);doc.text('Amrabad Tiger Reserve · Nagarkurnool & Nalgonda Districts · Forest Rights Act, 2006',W/2,23,{align:'center'});doc.setTextColor(23,35,27)};
+  header();
+  doc.setFontSize(9);doc.setTextColor(60);
+  const meta=doc.splitTextToSize(pdfTxt('Filters: '+filterText()),W-28);
+  doc.text('Generated: '+new Date().toLocaleString('en-IN')+'    Data: '+pdfTxt($('src').textContent),14,38);doc.text(meta,14,43);
+  let y=43+meta.length*4+2;
+  const area=F.reduce((s,r)=>s+r.area,0),ch=F.filter(r=>r.tribe==='ST Chenchu').length,la=F.filter(r=>r.tribe==='ST Lambada').length;
+  const k=[['Titles',fmt(F.length)],['Area (ac)',fmt(area,2)],['Area (ha)',fmt(area*0.404686,2)],['Avg (ac)',F.length?fmt(area/F.length,2):'0'],['Habitations',fmt(new Set(F.map(r=>r.hab)).size)],['ST Chenchu',fmt(ch)],['ST Lambada',fmt(la)]];
+  const bw=(W-28)/k.length;k.forEach(([l,v],i)=>{const x=14+i*bw;doc.setDrawColor(223,228,220);doc.setFillColor(245,248,243);doc.roundedRect(x+1,y,bw-2,15,1.5,1.5,'FD');
+    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(10,79,42);doc.text(v,x+bw/2,y+7,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(93,107,98);doc.text(l,x+bw/2,y+12,{align:'center'})});
+  doc._y=y+21;doc._header=header;return doc;}
+const tblStyle=(doc,extra)=>Object.assign({theme:'grid',styles:{fontSize:8,cellPadding:1.6,lineColor:[223,228,220],lineWidth:.1,textColor:[23,35,27]},headStyles:{fillColor:[238,244,238],textColor:[10,79,42],fontStyle:'bold'},
+  footStyles:{fillColor:[255,251,234],textColor:[23,35,27],fontStyle:'bold'},margin:{top:36,left:10,right:10,bottom:14},showHead:'everyPage',
+  didDrawPage:d=>{if(d.pageNumber>1&&!d.table._hdr){} }},extra);
+function pdfFinish(doc,name){const n=doc.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  for(let i=1;i<=n;i++){doc.setPage(i);if(i>1)doc._header();doc.setFontSize(7.5);doc.setTextColor(120);doc.text('Source: RoFR register (Google Sheet "ROFR"), Amrabad Tiger Reserve',10,H-6);doc.text(`Page ${i} of ${n}`,W-10,H-6,{align:'right'})}
+  doc.save(name);}
+const tableRows=id=>{const t=$(id);const g=sec=>[...(t[sec]?.rows||[])].map(r=>[...r.cells].map(c=>({content:pdfTxt(c.textContent.replace(/ [▲▼]$/,'')),colSpan:c.colSpan,rowSpan:c.rowSpan,styles:{halign:c.classList.contains('n')?'right':'left'}})));return {head:g('tHead'),body:t.tBodies[0]?[...t.tBodies[0].rows].map(r=>[...r.cells].map(c=>({content:pdfTxt(c.textContent),styles:{halign:c.classList.contains('n')?'right':'left'}}))):[],foot:g('tFoot')}};
+$('pdfSum').onclick=()=>{try{
+  const doc=pdfDoc('Summary Report',false),lab=SUMK.find(x=>x[0]===sumK)[1];
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(10,79,42);doc.text('Summary by '+lab,10,doc._y);
+  const s=tableRows('sum');doc.autoTable(tblStyle(doc,{startY:doc._y+2,head:s.head,body:s.body,foot:s.foot,showFoot:'lastPage'}));
+  let y=doc.lastAutoTable.finalY+9;if(y>250){doc.addPage();y=42}
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(10,79,42);doc.text('Range × Community × Year',10,y);
+  const c=tableRows('cross');doc.autoTable(tblStyle(doc,{startY:y+2,head:c.head,body:c.body,foot:c.foot,showFoot:'lastPage',styles:{fontSize:7.5,cellPadding:1.4,lineColor:[223,228,220],lineWidth:.1}}));
+  y=doc.lastAutoTable.finalY+9;const dq=[...$('dq').querySelectorAll('li')].map(li=>'• '+pdfTxt(li.textContent));
+  if(dq.length){if(y>255){doc.addPage();y=42}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Data quality checks',10,y);doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(60);
+    doc.text(doc.splitTextToSize(dq.join('\n'),190),10,y+6)}
+  pdfFinish(doc,`RoFR_Summary_by_${lab}_${stamp()}.pdf`)}catch(e){console.error(e)}};
+$('pdfReg').onclick=()=>{try{
+  const doc=pdfDoc('Beneficiary Register',true);
+  const cols=[['id','ID'],['name','Name'],['father','Father name'],['age','Age'],['tribe','Community'],['patta','Patta No.'],['year','Year'],['area','Area (ac)'],['hab','Habitation'],['mandal','Mandal'],['gp','Grampanchayat'],['rng','Range'],['sec','Section'],['beat','Beat'],['comp','Compt.']];
+  const S=sorted(),num=new Set(['age','area','comp','year']);
+  doc.autoTable(tblStyle(doc,{startY:doc._y,head:[['S.No',...cols.map(c=>c[1])]],
+    body:S.map((r,i)=>[i+1,...cols.map(([k])=>pdfTxt(k==='area'?fmt(r.area,2):r[k]))]),
+    foot:[[{content:`Total: ${fmt(S.length)} titles`,colSpan:8},{content:fmt(S.reduce((s,r)=>s+r.area,0),2),styles:{halign:'right'}},{content:'',colSpan:7}]],showFoot:'lastPage',
+    styles:{fontSize:6.8,cellPadding:1.1,lineColor:[223,228,220],lineWidth:.1,overflow:'linebreak'},
+    columnStyles:Object.fromEntries(cols.map(([k],i)=>[i+1,num.has(k)?{halign:'right'}:{}]))}));
+  pdfFinish(doc,`RoFR_Beneficiary_Register_${stamp()}.pdf`)}catch(e){console.error(e)}};
+
+/* ---------- filters ---------- */
+function match(r,skip){
+  for(const [k,id] of FILT){if(k===skip)continue;const v=$(id).value;if(v&&r[k]!==v)return false}
+  const q=$('f_q').value.trim().toLowerCase();
+  if(q&&!(r.name+' '+r.father+' '+r.patta+' '+r.id+' '+r.hab).toLowerCase().includes(q))return false;
+  return true;
+}
+function fillOptions(){
+  for(const [k,id] of FILT){const sel=$(id),cur=sel.value,m=new Map();
+    for(const r of ALL)if(match(r,k))m.set(r[k],(m.get(r[k])||0)+1);
+    let ks=ORDER[k]?ORDER[k].filter(x=>m.has(x)):[...m.keys()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    if(cur&&!m.has(cur))ks=[cur,...ks];
+    sel.innerHTML=`<option value="">All (${fmt(ks.reduce((s,x)=>s+(m.get(x)||0),0))})</option>`+ks.map(x=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(x)} (${m.get(x)||0})</option>`).join('');}
+}
+function apply(fit=true){F=ALL.filter(r=>match(r));page=0;fillOptions();drawKpis();drawMap(fit);drawCharts();drawSum();drawReg();
+  $('count').textContent=`Showing ${fmt(F.length)} of ${fmt(ALL.length)} titles`;}
+let qT;FILT.forEach(([,id])=>$(id).onchange=()=>apply());$('f_q').oninput=()=>{clearTimeout(qT);qT=setTimeout(()=>apply(),250)};
+$('reset').onclick=()=>{FILT.forEach(([,id])=>$(id).value='');$('f_q').value='';apply()};
+
+/* ---------- data quality ---------- */
+function drawDQ(){
+  const out=[],pc=new Map();ALL.forEach(r=>pc.set(r.patta,(pc.get(r.patta)||0)+1));
+  const dup=[...pc].filter(([p,n])=>n>1&&p&&p!=='-'),blank=ALL.filter(r=>!r.patta||r.patta==='-').length;
+  if(blank)out.push(`${blank} records have no Patta number (“-” or blank).`);
+  if(dup.length)out.push(`${dup.length} Patta numbers appear on more than one record, e.g. ${dup.slice(0,3).map(d=>esc(d[0])+' ('+d[1]+')').join(', ')}.`);
+  const nog=ALL.filter(r=>isNaN(r.lat)||isNaN(r.lng)).length;if(nog)out.push(`${nog} records have no coordinates and are not on the map.`);
+  const cs=new Set(ALL.map(r=>r.caste));if(cs.size>3)out.push(`Caste is written ${cs.size} different ways (e.g. “ST (Chenchu)”, “ST Chenchu”, “ST, Chenchu”); the dashboard groups them as ST Chenchu / ST Lambada.`);
+  const nm=new Map();ALL.forEach(r=>{const k=r.mandal.toLowerCase().replace(/[^a-z]/g,'').replace(/h/g,'');nm.set(k,(nm.get(k)||new Set()).add(r.mandal))});
+  const sp=[...nm.values()].filter(s=>s.size>1).map(s=>[...s].join(' / '));if(sp.length)out.push(`Possible spelling variants in Mandal: ${esc(sp.join('; '))}.`);
+  if(ALL.every(r=>!tidy(r._raw.Block)))out.push('Patta issue date and Block columns are empty in the sheet.');
+  $('dq').innerHTML=out.map(x=>`<li>${x}</li>`).join('')||'<li>No issues found.</li>';
+}
+
+/* ---------- menu / views ---------- */
+const VIEWS=['dashboard','map','records','reports'];
+function show(v){if(!VIEWS.includes(v))v='dashboard';VIEWS.forEach(x=>{$('v_'+x).hidden=x!==v});
+  document.querySelectorAll('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(v==='map'){if(innerWidth<700){$('filters').classList.add('collapsed');$('ftoggle').textContent='Show filters'}setTimeout(()=>{map.invalidateSize();doFit()},30)}
+  Object.values(C).forEach(c=>c.resize());}
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1));
+$('ftoggle').onclick=()=>{const c=$('filters').classList.toggle('collapsed');$('ftoggle').textContent=c?'Show filters':'Hide filters'};
+
+/* ---------- data loading (the restricted Google Sheet, through the script, with the passcode) ---------- */
+function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first)}
+/* The passcode is never kept: the script swaps it for a sign-in token, and the browser remembers only the token. */
+const TOKEN_KEY='atr_rofr_token';let tokMem='';
+const tokGet=()=>{try{return localStorage.getItem(TOKEN_KEY)||tokMem}catch(e){return tokMem}};
+const tokSet=v=>{tokMem=v;try{v?localStorage.setItem(TOKEN_KEY,v):localStorage.removeItem(TOKEN_KEY)}catch(e){}};
+async function api(body){const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});if(!r.ok)throw new Error('the data service answered '+r.status);return r.json()}
+function askPass(){$('passErr').textContent='';$('passBox').hidden=false;$('passIn').value='';$('passIn').focus();$('src').textContent='Passcode needed';$('src').className='chip warn'}
+$('passForm').onsubmit=async e=>{e.preventDefault();const b=$('passBtn'),v=$('passIn').value.trim();if(!v){$('passErr').textContent='Type the passcode.';return}
+  b.disabled=true;$('passErr').textContent='Checking…';
+  try{const j=await api({action:'login',key:v});
+    if(j.token){tokSet(j.token);$('passIn').value='';$('passBox').hidden=true;loadLive()}
+    else $('passErr').textContent=j.error==='AUTH'?'That passcode was not accepted.':j.error==='WAIT'?'Too many wrong tries. Please wait 10 minutes and try again.':j.error==='SETUP'?'The passcode is not set in the script yet.':'Could not check the passcode: '+(j.message||j.error)}
+  catch(err){$('passErr').textContent='Could not check the passcode: '+err.message+'. Check the internet connection.'}
+  finally{b.disabled=false}};
+let loading=false;
+async function loadLive(){
+  if(loading)return;const token=tokGet();if(!token){askPass();return}
+  loading=true;$('src').textContent='Syncing with Google Sheet…';
+  try{
+    const j=await api({action:'getRofr',token});
+    if(j.error==='AUTH'){tokSet('');askPass();return}
+    if(j.error==='SETUP')throw new Error('the passcode is not set in the script yet');
+    if(j.error)throw new Error(j.message||j.error);
+    const [h,...rows]=j.data.rows,head=h.map(x=>x.trim());if(!head.includes('ROFR_ID'))throw new Error('the sheet headings were not found');
+    setClaims(j.data.claims);
+    useRows(rows.map(x=>Object.fromEntries(head.map((c,i)=>[c,x[i]??'']))),`From Google Sheet · synced ${new Date().toLocaleString('en-IN')}`);
+  }catch(e){
+    $('src').className='chip warn';
+    if(ALL.length)$('src').textContent='Last sync failed: '+e.message+'. Showing the data loaded earlier.';
+    else{$('src').textContent='Could not read the RoFR register: '+e.message+'. Check the internet connection and press Sync now.';apply(false)}
+  }finally{loading=false}
+}
+setInterval(()=>{if(!document.hidden)loadLive()},10*60*1000);
+$('reload').onclick=loadLive;
+loadLive();
+}
+</script>
+</body>
+</html>
