@@ -15,7 +15,14 @@ The Google Sheet `ROFR` (tab `ROFR`) is **Restricted**. The page reads it throug
 The claim boundaries carry names and patta numbers, so they are kept in a private Drive file and come through the same script.
 The passcode is the script property `PASSCODE` (Apps Script > Project Settings > Script properties). Never write it in this repository, which is public, and never put register rows or claim boundaries in the page.
 
+## Without internet
+- **ATR-DBMS app:** the page, boundaries, Sentinel-2 / Cartosat background and the last synced titles are kept by the app.
+- **Ordinary browser:** `sw.js` keeps the page, boundaries and the Sentinel-2 map (about 12 MB) after one visit with internet. The titles and claim boundaries are kept encrypted in IndexedDB; the passcode opens them. The ATR-DBMS login still ends after 12 hours, and logging in again needs internet.
+- When the passcode is changed, the saved titles are removed at the next visit with internet.
+- Google, Esri and street map tiles are not saved by `sw.js` (their terms do not allow it).
+
 ## Files
+- `sw.js` – offline copy for browsers; its tile list must match `assets/s2` in atr-dbms
 - `index.html` – the complete, self-contained site (Leaflet 1.9.4, Chart.js 4.4.1, jsPDF 2.5.2 and jsPDF-AutoTable 3.8.4 inlined)
 - `src/template.html` – readable source before logos, libraries and forest boundaries are inlined; make every change in both files
 - `apps-script/Code.gs` – copy of the data service
