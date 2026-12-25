@@ -694,8 +694,8 @@ header.top img.atr{border-radius:12px;padding:0}
 .menu a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .filters.collapsed label,.filters.collapsed .fbtns{display:none}
 .cv.tall{height:440px}
-#mapCard:fullscreen{padding:8px;border-radius:0;margin:0}#mapCard:fullscreen #map{height:calc(100vh - 70px)}
-#mapCard.fsmode{position:fixed;inset:0;z-index:5000;margin:0;border-radius:0;padding:6px;overflow:auto;background:#fff}#mapCard.fsmode #map{height:calc(100vh - 60px);height:calc(100dvh - 60px)}body.fslock{overflow:hidden}
+#mapCard:fullscreen{padding:8px;border-radius:0;margin:0}#mapCard:fullscreen #map{height:calc(100vh - 136px)}
+#mapCard.fsmode{position:fixed;inset:0;z-index:5000;margin:0;border-radius:0;padding:6px;overflow:auto;background:#fff}#mapCard.fsmode #map{height:calc(100vh - 126px);height:calc(100dvh - 126px)}body.fslock{overflow:hidden}
 .kmlup{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kmlup input{font-size:13px;min-height:0;padding:4px}
 .locbtn{display:grid;place-items:center;color:#333}.locbtn.on{color:#1a73e8}
 #locMsg:empty{display:none}#locMsg{display:block;color:var(--ink)}
@@ -712,10 +712,15 @@ header.top img.atr{border-radius:12px;padding:0}
 .fc-btns{display:flex;gap:6px;flex:none}.fc-btns button{min-height:34px;padding:4px 10px;font-size:13px}.fc-btns button.on{background:var(--g);color:#fff}
 .fc-body{overflow:auto;padding:8px 12px 12px}.fc-body .pop{min-width:0}.fc-body .pop table{width:100%}
 .fieldcard.min .fc-body{display:none}
-@media(max-width:700px){#map{height:calc(100svh - 110px)!important;min-height:420px}header.top{padding:8px 10px;gap:8px}header.top .sub{font-size:12px}.ttl h1{font-size:18px}header.top img{height:40px!important;width:40px!important}.fieldcard{left:6px;right:6px;bottom:6px;max-height:55%}.wrap{padding-inline:6px}#mapCard{padding:8px}#mapCard h2{font-size:15px}.menu a{padding:12px 14px}}
+@media(max-width:700px){#map{height:calc(100svh - 176px)!important;min-height:420px}header.top{padding:8px 10px;gap:8px}header.top .sub{font-size:12px}.ttl h1{font-size:18px}header.top img{height:40px!important;width:40px!important}.fieldcard{left:6px;right:6px;bottom:6px;max-height:55%}.wrap{padding-inline:6px}#mapCard{padding:8px}#mapCard h2{font-size:15px}.menu a{padding:12px 14px}}
 .hist{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;padding:10px;border:1px solid #eadfb8;background:#fffdf4;border-radius:8px}
 .hist label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute)}.hist label[hidden]{display:none}.hist input[type=range]{min-height:38px;padding:0}
 .hist .note{flex-basis:100%}
+.findbar{display:flex;gap:8px;align-items:end;margin-bottom:8px}
+.findbar label{flex:0 1 190px;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute)}.findbar input{width:100%;min-width:0}
+.findbar button{flex:none;min-width:64px}
+#findMsg:empty{display:none}#findMsg{color:#a33;font-size:13px;margin:0 0 8px}
+.findpin{background:none;border:0}
 .fsbtn{background:#fff;color:#222;border:0;font-size:18px;min-height:34px;width:34px;padding:0;line-height:34px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -838,6 +843,12 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
   <section class="view" id="v_map" hidden>
     <section class="card" id="mapCard">
       <h2>Satellite map of RoFR titles <span class="maphead"><span class="note" id="mapCount"></span><button type="button" id="liveBtn" class="livebtn">Start live location</button></span></h2>
+      <form id="findForm" class="findbar noprint" autocomplete="off" novalidate>
+        <label>Latitude<input id="findLat" type="text" placeholder="16.283456" enterkeyhint="next"></label>
+        <label>Longitude<input id="findLng" type="text" placeholder="78.751234" enterkeyhint="go"></label>
+        <button type="submit" title="Go to this place on the map">Go</button>
+      </form>
+      <div id="findMsg" role="alert"></div>
       <div class="mapwrap"><div id="map"></div>
         <div id="fieldCard" class="fieldcard" hidden aria-live="polite">
           <div class="fc-top"><div id="fcStatus" class="fc-status"></div><div class="fc-btns"><button type="button" id="fcFollow" class="alt on" title="Keep the map centred on you">Follow me</button><button type="button" id="fcMin" class="alt" aria-label="Collapse or expand the record">▾</button></div></div>
@@ -1508,6 +1519,29 @@ map.on('locationerror',e=>{if(!watching)return;
   /* weak GPS or timeout: keep watching and say so */
   const n=$('fcStatus').querySelector('.gpswarn');if(n)n.remove();
   $('fcStatus').insertAdjacentHTML('beforeend','<div class="note gpswarn" style="color:#a33">GPS signal weak, still trying…</div>')});
+/* ---------- go to a latitude, longitude ---------- */
+const findLayer=L.layerGroup().addTo(map);
+/* "16.283456", "16 17 0.4", "16°17'0.4\"N" -> degrees, or null */
+function parseDeg(t){const n=t.match(/\d+(?:\.\d+)?/g);if(!n||n.length>3||/[^\d\s.,°º˚'’′"”″NSEW+-]/i.test(t))return null;
+  const [d,m=0,s=0]=n.map(Number);if(m>=60||s>=60||n.slice(0,-1).some(x=>x.includes('.')))return null;
+  return (/^\s*-|[SW]/i.test(t)?-1:1)*(d+m/60+s/3600)}
+/* both numbers written together, as Google Maps and WhatsApp give them: fills the two boxes */
+function fillPair(t){t=t.replace(/latitude|longitude|long|lat|lng|lon|[:=()]/gi,' ').trim();
+  const m=t.match(/^([^,;]*\d[^,;]*)[,;]([^,;]*\d[^,;]*)$/)||t.match(/^(.*\d.*?[NS])\s*(\d.*[EW])$/i)||t.match(/^([NS].*\d.*?)\s*([EW].*\d.*)$/i)||t.match(/^(-?\d+\.\d+)\s+(-?\d+\.\d+)$/);
+  if(m){$('findLat').value=m[1].trim();$('findLng').value=m[2].trim()}return !!m}
+['findLat','findLng'].forEach(id=>$(id).addEventListener('paste',e=>{if(fillPair(e.clipboardData?.getData('text')||''))e.preventDefault()}));
+$('findForm').onsubmit=e=>{e.preventDefault();const A=$('findLat'),B=$('findLng');if(!B.value.trim())fillPair(A.value);
+  let a=parseDeg(A.value),b=parseDeg(B.value);const bad=(m,el)=>{$('findMsg').textContent=m;el.focus()};
+  if(a>60&&a<100&&b>5&&b<40){[a,b]=[b,a];[A.value,B.value]=[B.value,A.value]} /* typed the wrong way round */
+  if(a===null||Math.abs(a)>85)return bad('Type the latitude like 16.283456',A);
+  if(b===null||Math.abs(b)>180)return bad('Type the longitude like 78.751234',B);
+  $('findMsg').textContent='';document.activeElement?.blur();
+  if(watching&&follow){follow=false;$('fcFollow').classList.remove('on')}firstFix=false; /* live location must not pull the map back */
+  findLayer.clearLayers();
+  L.marker([a,b],{zIndexOffset:1000,icon:L.divIcon({className:'findpin',iconSize:[30,40],iconAnchor:[15,39],popupAnchor:[0,-34],
+    html:'<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 39C15 39 28 24 28 14A13 13 0 0 0 2 14C2 24 15 39 15 39Z" fill="#d32f2f" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>'})})
+    .bindPopup(`<b>${a.toFixed(6)}, ${b.toFixed(6)}</b>`).addTo(findLayer);
+  needFit=false;centerOnMe(L.latLng(a,b),Math.max(map.getZoom(),17),false);$('mapCard').scrollIntoView({behavior:'smooth',block:'start'})};
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!fsEl()&&fsNative){fsNative=false;setFsMode(false)}setTimeout(()=>map.invalidateSize(),200)}));
 const col=t=>t==='ST Chenchu'?'#0d6b38':t==='ST Lambada'?'#f0a800':'#7a5af5';
 function popup(r){
@@ -1739,7 +1773,7 @@ window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(loca
 $('ftoggle').onclick=()=>{const c=$('filters').classList.toggle('collapsed');$('ftoggle').textContent=c?'Show filters':'Hide filters'};
 
 /* ---------- data loading (the restricted Google Sheet, through the script, with the passcode) ---------- */
-function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first)}
+function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first&&!findLayer.getLayers().length)}
 /* The passcode is never kept: the script swaps it for a sign-in token, and the browser remembers only the token. */
 const TOKEN_KEY='atr_rofr_token';let tokMem='';
 const tokGet=()=>{try{return localStorage.getItem(TOKEN_KEY)||tokMem}catch(e){return tokMem}};
