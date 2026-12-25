@@ -720,7 +720,7 @@ header.top img.atr{border-radius:12px;padding:0}
 .findbar label{flex:0 1 190px;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute)}.findbar input{width:100%;min-width:0}
 .findbar button{flex:none;min-width:64px}
 #findMsg:empty{display:none}#findMsg{color:#a33;font-size:13px;margin:0 0 8px}
-.findpin{background:none;border:0}.fc-status .warn{color:#7a5a00;font-size:13px}.fc-body hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+.findpin{background:none;border:0}
 .fsbtn{background:#fff;color:#222;border:0;font-size:18px;min-height:34px;width:34px;padding:0;line-height:34px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -846,12 +846,12 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
       <form id="findForm" class="findbar noprint" autocomplete="off" novalidate>
         <label>Latitude<input id="findLat" type="text" placeholder="16.283456" enterkeyhint="next"></label>
         <label>Longitude<input id="findLng" type="text" placeholder="78.751234" enterkeyhint="go"></label>
-        <button type="submit" title="Go to this place and check if it is a RoFR patta">Go</button>
+        <button type="submit" title="Go to this place on the map">Go</button>
       </form>
       <div id="findMsg" role="alert"></div>
       <div class="mapwrap"><div id="map"></div>
         <div id="fieldCard" class="fieldcard" hidden aria-live="polite">
-          <div class="fc-top"><div id="fcStatus" class="fc-status"></div><div class="fc-btns"><button type="button" id="fcFollow" class="alt on" title="Keep the map centred on you">Follow me</button><button type="button" id="fcMin" class="alt" aria-label="Collapse or expand the record">▾</button><button type="button" id="fcClose" class="alt" aria-label="Close" hidden>✕</button></div></div>
+          <div class="fc-top"><div id="fcStatus" class="fc-status"></div><div class="fc-btns"><button type="button" id="fcFollow" class="alt on" title="Keep the map centred on you">Follow me</button><button type="button" id="fcMin" class="alt" aria-label="Collapse or expand the record">▾</button></div></div>
           <div id="fcBody" class="fc-body"></div>
         </div>
       </div>
@@ -1474,7 +1474,6 @@ new FS().addTo(map);
 const meLayer=L.layerGroup().addTo(map),hlLayer=L.layerGroup().addTo(map);let watching=false,firstFix=true,follow=true,locBtn,curKey='',lastFix=null;
 function setLiveUI(on){locBtn?.classList.toggle('on',on);$('liveBtn').classList.toggle('on',on);$('liveBtn').textContent=on?'Stop live location':'Start live location';$('fieldCard').hidden=!on}
 function startLive(){if(!navigator.geolocation){$('locMsg').textContent='This browser cannot share location.';return}
-  closeFind();
   watching=true;firstFix=true;follow=true;curKey='';$('fcFollow').classList.add('on');setLiveUI(true);
   $('fcStatus').textContent='Finding your location… (allow location access if asked)';$('fcBody').innerHTML='';$('locMsg').textContent='';
   map.locate({watch:true,enableHighAccuracy:true,setView:false,maximumAge:5000,timeout:30000});$('mapCard').scrollIntoView({behavior:'smooth',block:'start'})}
@@ -1492,8 +1491,6 @@ const distM=(a,b)=>{const R=6371000,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1]
 const fmtD=m=>m<1000?Math.round(m)+' m':fmt(m/1000,2)+' km';
 const bearing=(a,b)=>{const t=Math.PI/180,y=Math.sin((b[1]-a[1])*t)*Math.cos(b[0]*t),x=Math.cos(a[0]*t)*Math.sin(b[0]*t)-Math.sin(a[0]*t)*Math.cos(b[0]*t)*Math.cos((b[1]-a[1])*t);return ['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((Math.atan2(y,x)/t)+360)%360/45)%8]};
 function inRing(x,y,ring){let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
-/* inside a claim as it is drawn: rings after the first are holes or separate parts */
-const inPoly=(x,y,p)=>p.rings.reduce((c,r)=>c!==inRing(x,y,r),false);
 /* keep the blue dot above the record card */
 function centerOnMe(ll,z,anim){const h=$('fieldCard').hidden?0:$('fieldCard').offsetHeight;const pt=map.project(ll,z).add([0,h/2]);map.setView(map.unproject(pt,z),z,{animate:anim})}
 function highlight(p,r){hlLayer.clearLayers();if(p)L.polygon(p.ll,{color:'#fff',weight:4,fill:false,dashArray:'2 6',interactive:false}).addTo(hlLayer);
@@ -1502,7 +1499,7 @@ map.on('locationfound',e=>{const ll=[e.latlng.lat,e.latlng.lng];lastFix=e.latlng
   L.circle(e.latlng,{radius:e.accuracy,color:'#1a73e8',weight:1,fillColor:'#1a73e8',fillOpacity:.12,interactive:false}).addTo(meLayer);
   L.circleMarker(e.latlng,{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).bindPopup(`<b>You are here</b><br>${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}<br>Accuracy ± ${fmtD(e.accuracy)}`).addTo(meLayer);
   /* field lookup ignores the filters: every record and boundary counts */
-  const ins=POLYS.filter(p=>inPoly(e.latlng.lng,e.latlng.lat,p));
+  const ins=POLYS.filter(p=>p.rings.length&&inRing(e.latlng.lng,e.latlng.lat,p.rings[0]));
   const inside=ins.find(p=>p.rec)||ins[0]||null;
   let best=null,bd=1e12;for(const r of ALL){if(isNaN(r.lat))continue;const d=distM(ll,[r.lat,r.lng]);if(d<bd){bd=d;best=r}}
   const pos=`<div class="note">Your position ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)} · accuracy ± ${fmtD(e.accuracy)}</div>`;
@@ -1522,62 +1519,29 @@ map.on('locationerror',e=>{if(!watching)return;
   /* weak GPS or timeout: keep watching and say so */
   const n=$('fcStatus').querySelector('.gpswarn');if(n)n.remove();
   $('fcStatus').insertAdjacentHTML('beforeend','<div class="note gpswarn" style="color:#a33">GPS signal weak, still trying…</div>')});
-/* ---------- go to a latitude, longitude and check it against the claim boundaries ---------- */
-const findLayer=L.layerGroup().addTo(map);let lastFind=null;
-const NEAR_EDGE=15; /* metres: closer to a boundary than this, a phone GPS cannot tell which side */
+/* ---------- go to a latitude, longitude ---------- */
+const findLayer=L.layerGroup().addTo(map);
 /* "16.283456", "16 17 0.4", "16°17'0.4\"N" -> degrees, or null */
 function parseDeg(t){const n=t.match(/\d+(?:\.\d+)?/g);if(!n||n.length>3||/[^\d\s.,°º˚'’′"”″NSEW+-]/i.test(t))return null;
   const [d,m=0,s=0]=n.map(Number);if(m>=60||s>=60||n.slice(0,-1).some(x=>x.includes('.')))return null;
   return (/^\s*-|[SW]/i.test(t)?-1:1)*(d+m/60+s/3600)}
-/* both numbers written together, as Google Maps and WhatsApp give them -> [lat, long], or null */
-function splitPair(t){t=t.replace(/latitude|longitude|long|lat|lng|lon|[:=()]/gi,' ').trim();
+/* both numbers written together, as Google Maps and WhatsApp give them: fills the two boxes */
+function fillPair(t){t=t.replace(/latitude|longitude|long|lat|lng|lon|[:=()]/gi,' ').trim();
   const m=t.match(/^([^,;]*\d[^,;]*)[,;]([^,;]*\d[^,;]*)$/)||t.match(/^(.*\d.*?[NS])\s*(\d.*[EW])$/i)||t.match(/^([NS].*\d.*?)\s*([EW].*\d.*)$/i)||t.match(/^(-?\d+\.\d+)\s+(-?\d+\.\d+)$/);
-  return m&&[m[1].trim(),m[2].trim()]}
-function fillPair(t){const p=splitPair(t);if(p){$('findLat').value=p[0];$('findLng').value=p[1]}return !!p}
-/* nearest point of a claim boundary: [metres, [lat, long]] */
-function edgeOf(ll,p){const ky=111195,kx=ky*Math.cos(ll[0]*Math.PI/180);let b=[1e12,null];
-  for(const r of p.rings)for(let i=0,j=r.length-1;i<r.length;j=i++){
-    const ax=(r[j][0]-ll[1])*kx,ay=(r[j][1]-ll[0])*ky,dx=(r[i][0]-r[j][0])*kx,dy=(r[i][1]-r[j][1])*ky,q=dx*dx+dy*dy;
-    const t=q?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/q)):0,x=ax+t*dx,y=ay+t*dy,d=Math.hypot(x,y);if(d<b[0])b=[d,[ll[0]+y/ky,ll[1]+x/kx]]}
-  return b}
-function closeFind(){if(!lastFind)return;lastFind=null;findLayer.clearLayers();hlLayer.clearLayers();$('fieldCard').hidden=true;$('fcClose').hidden=true;$('fcFollow').hidden=false}
-function showFind(){const {ll,notes}=lastFind,[lat,lng]=ll;findLayer.clearLayers();hlLayer.clearLayers();
-  L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:1000,icon:L.divIcon({className:'findpin',iconSize:[30,40],iconAnchor:[15,39],
-    html:'<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 39C15 39 28 24 28 14A13 13 0 0 0 2 14C2 24 15 39 15 39Z" fill="#d32f2f" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>'})}).addTo(findLayer);
-  /* like the live location, this check ignores the filters */
-  const warn=[...notes],ins=POLYS.filter(p=>inPoly(lng,lat,p)).sort((a,b)=>!!b.rec-!!a.rec);let status,body='';
-  if(!ALL.length||!POLYS.length){status='<span class="near">Cannot check yet</span><br>The RoFR titles and boundaries are not open. Open them with the passcode and this place is checked by itself.'}
-  else if(ins.length){const p=ins[0];
-    status=p.rec?`<span class="in">Yes, inside a RoFR patta (${esc(p.set.year)})</span>`:`<span class="near">Inside a RoFR ${esc(p.set.year)} boundary, but no matching title in the register</span>`;
-    status+=`<br><b>${ins.map(q=>esc(q.name)).join(', ')}</b>${ins.length>1?` <span class="note">(${ins.length} boundaries overlap here)</span>`:''}`;
-    const d=Math.min(...ins.map(q=>edgeOf(ll,q)[0]));if(d<NEAR_EDGE)warn.push(`Only ${fmtD(d)} inside the boundary. GPS can be wrong by this much, so check on the ground.`);
-    body=ins.map(polyPopup).join('<hr>');highlight(p,p.rec)}
-  else{let np=null,nb=[1e12,null];for(const p of POLYS){const e=edgeOf(ll,p);if(e[0]<nb[0]){nb=e;np=p}}
-    status='<span class="near">Not inside any mapped RoFR patta</span>';
-    if(np){status+=`<br>Nearest is <b>${esc(np.name)}</b> (${esc(np.set.year)}), ${fmtD(nb[0])} to the ${bearing(ll,nb[1])}`;body=polyPopup(np);highlight(np,np.rec)}
-    if(nb[0]<NEAR_EDGE)warn.push('Very close to that boundary. GPS can be wrong by this much, so check on the ground.');
-    /* titles that have only a point: the place can still be on their land */
-    const drawn=new Set(POLYS.map(p=>p.rec)),pts=ALL.filter(r=>!isNaN(r.lat)&&!isNaN(r.lng)&&!drawn.has(r)).map(r=>[distM(ll,[r.lat,r.lng]),r])
-      .filter(([d,r])=>d<=Math.max(100,2*Math.sqrt(r.area*4046.856/Math.PI))).sort((a,b)=>a[0]-b[0]);
-    if(pts.length){const [d,r]=pts[0];warn.push(`The title of ${esc(r.name)} (${fmt(r.area,2)} acres) has no boundary on the map, and its point is ${fmtD(d)} away. This place may be on that land.`);body=popup(r)+(body?'<hr>'+body:'')}}
-  $('fcStatus').innerHTML=status+warn.map(w=>`<div class="warn">${w}</div>`).join('')+`<div class="note">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>`;
-  $('fcBody').innerHTML=body;$('fcBody').scrollTop=0;$('fieldCard').hidden=false;$('fcFollow').hidden=true;$('fcClose').hidden=false;
-  needFit=false;centerOnMe(L.latLng(ll),Math.max(map.getZoom(),17),false)}
-['findLat','findLng'].forEach(id=>$(id).addEventListener('paste',e=>{const t=(e.clipboardData||window.clipboardData)?.getData('text')||'';if(fillPair(t))e.preventDefault()}));
-$('findForm').onsubmit=e=>{e.preventDefault();const A=$('findLat'),B=$('findLng'),notes=[];
-  if(!B.value.trim())fillPair(A.value);
+  if(m){$('findLat').value=m[1].trim();$('findLng').value=m[2].trim()}return !!m}
+['findLat','findLng'].forEach(id=>$(id).addEventListener('paste',e=>{if(fillPair(e.clipboardData?.getData('text')||''))e.preventDefault()}));
+$('findForm').onsubmit=e=>{e.preventDefault();const A=$('findLat'),B=$('findLng');if(!B.value.trim())fillPair(A.value);
   let a=parseDeg(A.value),b=parseDeg(B.value);const bad=(m,el)=>{$('findMsg').textContent=m;el.focus()};
-  if(a===null)return bad(A.value.trim()?'The latitude is not clear. Type it like 16.283456':'Type the latitude, like 16.283456',A);
-  if(b===null)return bad(B.value.trim()?'The longitude is not clear. Type it like 78.751234':'Type the longitude, like 78.751234',B);
-  if(a>60&&a<100&&b>5&&b<40){[a,b]=[b,a];[A.value,B.value]=[B.value,A.value];notes.push('Latitude and longitude were interchanged, so they were put right.')}
-  if(Math.abs(a)>85)return bad('The latitude is too large. In this reserve it is about 16.',A);
-  if(Math.abs(b)>180)return bad('The longitude is too large. In this reserve it is about 78 or 79.',B);
-  if(a<15.6||a>17.3||b<77.6||b>79.7)notes.push('This place is outside the Amrabad Tiger Reserve area. Please check the numbers.');
-  else if([A,B].some(x=>{const n=x.value.match(/\d+(?:\.\d+)?/g);return n.length===1&&(n[0].split('.')[1]||'').length<4}))notes.push('Give at least 5 digits after the point. With fewer digits the place can be wrong by 100 m or more.');
-  $('findMsg').textContent='';if(watching)stopLive();document.activeElement?.blur();
-  $('fieldCard').classList.remove('min');$('fcMin').textContent='▾';
-  lastFind={ll:[a,b],notes};showFind();$('mapCard').scrollIntoView({behavior:'smooth',block:'start'})};
-$('fcClose').onclick=closeFind;
+  if(a>60&&a<100&&b>5&&b<40){[a,b]=[b,a];[A.value,B.value]=[B.value,A.value]} /* typed the wrong way round */
+  if(a===null||Math.abs(a)>85)return bad('Type the latitude like 16.283456',A);
+  if(b===null||Math.abs(b)>180)return bad('Type the longitude like 78.751234',B);
+  $('findMsg').textContent='';document.activeElement?.blur();
+  if(watching&&follow){follow=false;$('fcFollow').classList.remove('on')}firstFix=false; /* live location must not pull the map back */
+  findLayer.clearLayers();
+  L.marker([a,b],{zIndexOffset:1000,icon:L.divIcon({className:'findpin',iconSize:[30,40],iconAnchor:[15,39],popupAnchor:[0,-34],
+    html:'<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 39C15 39 28 24 28 14A13 13 0 0 0 2 14C2 24 15 39 15 39Z" fill="#d32f2f" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>'})})
+    .bindPopup(`<b>${a.toFixed(6)}, ${b.toFixed(6)}</b>`).addTo(findLayer);
+  needFit=false;centerOnMe(L.latLng(a,b),Math.max(map.getZoom(),17),false);$('mapCard').scrollIntoView({behavior:'smooth',block:'start'})};
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!fsEl()&&fsNative){fsNative=false;setFsMode(false)}setTimeout(()=>map.invalidateSize(),200)}));
 const col=t=>t==='ST Chenchu'?'#0d6b38':t==='ST Lambada'?'#f0a800':'#7a5af5';
 function popup(r){
@@ -1809,7 +1773,7 @@ window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(loca
 $('ftoggle').onclick=()=>{const c=$('filters').classList.toggle('collapsed');$('ftoggle').textContent=c?'Show filters':'Hide filters'};
 
 /* ---------- data loading (the restricted Google Sheet, through the script, with the passcode) ---------- */
-function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first&&!lastFind);if(first&&lastFind)showFind()}
+function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first&&!findLayer.getLayers().length)}
 /* The passcode is never kept: the script swaps it for a sign-in token, and the browser remembers only the token. */
 const TOKEN_KEY='atr_rofr_token';let tokMem='';
 const tokGet=()=>{try{return localStorage.getItem(TOKEN_KEY)||tokMem}catch(e){return tokMem}};
