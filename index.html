@@ -1773,7 +1773,12 @@ window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(loca
 $('ftoggle').onclick=()=>{const c=$('filters').classList.toggle('collapsed');$('ftoggle').textContent=c?'Show filters':'Hide filters'};
 
 /* ---------- data loading (the restricted Google Sheet, through the script, with the passcode) ---------- */
-function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first&&!findLayer.getLayers().length)}
+/* Only the signed-in officer's own beat, section, range or division (atr-dbms/assets/atr-guard.js) */
+const OWN_AREA=window.ATRScope||{all:true,covers:()=>true,hasPoint:()=>true,filter:l=>l};
+/* Claims are joined to the whole register first, so that a boundary never goes to another person of the same name in this area. */
+function onlyMine(){if(OWN_AREA.all)return;ALL=OWN_AREA.filter(ALL,r=>({division:r.div,range:r.rng,section:r.sec,beat:r.beat,lat:r.lat,lon:r.lng}));
+  const mine=new Set(ALL);POLYS=POLYS.filter(p=>p.rec?mine.has(p.rec):OWN_AREA.hasPoint(p.c[0],p.c[1]))}
+function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();onlyMine();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first&&!findLayer.getLayers().length)}
 /* The passcode is never kept: the script swaps it for a sign-in token, and the browser remembers only the token. */
 const TOKEN_KEY='atr_rofr_token';let tokMem='';
 const tokGet=()=>{try{return localStorage.getItem(TOKEN_KEY)||tokMem}catch(e){return tokMem}};
