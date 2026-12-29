@@ -238,7 +238,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
 <dialog id="verDlg" aria-labelledby="verT"><form id="verForm" novalidate>
   <div><h2 id="verT">Verify RoFR claim</h2><div class="note" id="verWho"></div></div>
   <label><span class="fl">Verified by</span><input type="text" id="verBy" maxlength="80" autocomplete="name" placeholder="Officer name"></label>
-  <fieldset><legend>Result</legend><div class="vpick"><label><input type="radio" name="vres" value="OK">Verified, all are OK (genuine patta)</label><label><input type="radio" name="vres" value="NOT OK">Not OK</label></div></fieldset>
+  <fieldset><legend>Result</legend><div class="vpick"><label><input type="radio" name="vres" value="Verified and found in order">Verified and found in order</label><label><input type="radio" name="vres" value="Verified and found not in order">Verified and found not in order</label></div></fieldset>
   <div id="verPts" hidden></div>
   <label><span class="fl">Remarks (optional)</span><textarea id="verNote" rows="2" maxlength="500"></textarea></label>
   <div id="verErr" role="alert"></div>
@@ -278,7 +278,9 @@ function norm(r){
 }
 let ALL=[],F=[];
 const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG'],['ver','f_ver']];
-const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0]),ver:['Verified OK','Not OK','Not verified']};
+/* the two results of a verification, in the same words everywhere: form, map, register, reports, CSV and the sheet */
+const VOK='Verified and found in order',VBAD='Verified and found not in order';
+const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0]),ver:[VOK,VBAD,'Not verified']};
 
 /* ---------- map ---------- */
 const map=L.map('map',{preferCanvas:true,minZoom:3 /* without this, adding the Cartosat layer (from zoom 15) offline would zoom the map in */}).setView([16.28,78.75],10);
@@ -516,7 +518,7 @@ function drawCharts(){
 function drawKpis(){
   const area=F.reduce((s,r)=>s+r.area,0),n=F.length,hab=new Set(F.map(r=>r.hab)).size,ch=F.filter(r=>r.tribe==='ST Chenchu').length,la=F.filter(r=>r.tribe==='ST Lambada').length;
   const yrs=[...new Set(F.map(r=>r.year))].sort();
-  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders'],[fmt(F.filter(r=>r.chk).length),`Claims verified (${fmt(F.filter(r=>r.ver==='Not OK').length)} not OK)`]];
+  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders'],[fmt(F.filter(r=>r.chk).length),`Claims verified (${fmt(F.filter(r=>r.ver===VBAD).length)} found not in order)`]];
   $('kpis').innerHTML=$('kpis2').innerHTML=k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
@@ -659,14 +661,14 @@ function drawDQ(){
    Saved through the script to the tab "Verification" of the ROFR sheet, one row each time; the newest one counts.
    An entry waits in localStorage until the script has accepted it, so it can be made without internet. It carries the ROFR ID, not the holder's name. */
 const VPTS=[
-  {k:'a',s:'Recommended by DFO',q:'Was the claim recommended by the DFO during the RoFR process?',o:['Yes','No'],bad:'No'},
-  {k:'b',s:'Occupied before / after 13.12.2005',q:'Did the claimant occupy the RF area before or after the cut-off date (13.12.2005), as per the map and other evidence?',o:['Before','After'],bad:'After'},
-  {k:'c',s:'Duplicate / overlapping',q:'Is the claim a duplicate, or does it overlap earlier claims (as per the map)?',o:['Yes','No'],bad:'Yes'},
-  {k:'d',s:'Area manipulated for welfare schemes',q:'Did the claimant manipulate the claim area for welfare schemes like Rayathu Bandhu, Rayathu Bheema etc.?',o:['Yes','No'],bad:'Yes'},
-  {k:'e',s:'In deemed forest',q:'Does the claim fall in deemed forest?',o:['Yes','No'],bad:'Yes'},
-  {k:'f',s:'Outside RF',q:'Does the claim fall outside the RF?',o:['Yes','No'],bad:'Yes'},
-  {k:'g',s:'In FD/FDC plantation',q:'Does the claim fall in plantations raised by FD/FDC?',o:['Yes','No'],bad:'Yes'},
-  {k:'h',s:'Encroachment beyond allotted area',q:'Has the claimant encroached beyond the area allotted under RoFR?',o:['Yes','No'],bad:'Yes'}];
+  {k:'a',s:'Recommended by DFO',q:'Whether the claim was recommended by DFO during RoFR process',o:['Yes','No'],bad:'No'},
+  {k:'b',s:'Occupied RF area prior or post 13.12.2005',q:'Whether claimant occupied RF area prior or post cut off date (13.12.2005) as per map and other evidences',o:['Prior','Post'],bad:'Post'},
+  {k:'c',s:'Duplicate / overlapping',q:'Whether the claim is duplicate and overlapping with earlier claims (as per map)',o:['Yes','No'],bad:'Yes'},
+  {k:'d',s:'Area manipulated for welfare schemes',q:'Whether the claimant manipulated claim areas for welfare schemes like Rayathu Bandhu / Rayathu Bheema etc.',o:['Yes','No'],bad:'Yes'},
+  {k:'e',s:'In deemed forest',q:'Whether the claim falls in deemed forest',o:['Yes','No'],bad:'Yes'},
+  {k:'f',s:'Outside RF',q:'Whether the claim falls outside RF',o:['Yes','No'],bad:'Yes'},
+  {k:'g',s:'In FD/FDC plantation',q:'Whether the claim falls in plantations raised by FD/FDC',o:['Yes','No'],bad:'Yes'},
+  {k:'h',s:'Encroachment beyond allotted area',q:'Whether any encroachment done by claimants beyond allotted area under RoFR',o:['Yes','No'],bad:'Yes'}];
 const VQ_KEY='atr_rofr_verify_queue';let CHECKS=[],DUP=new Set(),vq=[];
 try{vq=JSON.parse(localStorage.getItem(VQ_KEY)||'[]')||[]}catch(e){}
 const vqKeep=()=>{try{localStorage.setItem(VQ_KEY,JSON.stringify(vq))}catch(e){}
@@ -678,17 +680,17 @@ function findDup(){const n=new Map();ALL.forEach(r=>n.set(r.id,(n.get(r.id)||0)+
 /* joins the newest verification to each record */
 function joinChecks(){const m=new Map();
   for(const c of [...CHECKS,...vq.map(q=>({...q,on:istText(q.at),wait:!q.sent}))]){const k=vkey(c.id,c.name),o=m.get(k);if(!o||String(c.on)>=String(o.on))m.set(k,c)}
-  ALL.forEach(r=>{const c=r.id?m.get(vkey(r.id,r.name)):null;r.chk=c||null;r.ver=!c?'Not verified':c.result==='OK'?'Verified OK':'Not OK'})}
+  ALL.forEach(r=>{const c=r.id?m.get(vkey(r.id,r.name)):null;r.chk=c||null;r.ver=!c?'Not verified':c.result===VOK?VOK:VBAD})}
 const verIssues=c=>VPTS.filter(p=>c[p.k]===p.bad).map(p=>`(${p.k}) ${p.s}: ${c[p.k]}${p.k==='a'&&c.why?' – '+c.why:''}`);
 const vbtn=(r,t,cls='')=>r.id?`<button type="button" class="vbtn ${cls}" data-vk="${esc(vkey(r.id,r.name))}">${t}</button>`:'';
-const vcls=r=>r.ver==='Not OK'?'bad':r.chk?'ok':'';
-const verCell=r=>vbtn(r,r.chk?(r.chk.result==='OK'?'✓ OK':'✗ Not OK'):'Verify',vcls(r));
-function verBox(r){const c=r.chk;return `<div class="vstat ${vcls(r)}">`+(c?`<b>${c.result==='OK'?'✓ Verified, all are OK (genuine patta)':'✗ Not OK'}</b>${c.result==='OK'?'':`<ul>${verIssues(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}${c.note?`<div>${esc(c.note)}</div>`:''}<div class="note">Verified by ${esc(c.by)} · ${esc(c.on)}${c.wait?' · waiting for internet':''}</div>`:'<b>Not verified yet</b> ')+vbtn(r,c?'Verify again':'Verify this claim')+'</div>'}
+const vcls=r=>r.ver===VBAD?'bad':r.chk?'ok':'';
+const verCell=r=>vbtn(r,r.chk?(r.ver===VOK?'✓ Found in order':'✗ Found not in order'):'Verify',vcls(r));
+function verBox(r){const c=r.chk;return `<div class="vstat ${vcls(r)}">`+(c?`<b>${r.ver===VOK?'✓ ':'✗ '}${r.ver}</b>${r.ver===VOK?'':`<ul>${verIssues(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}${c.note?`<div>${esc(c.note)}</div>`:''}<div class="note">Verified by ${esc(c.by)} · ${esc(c.on)}${c.wait?' · waiting for internet':''}</div>`:'<b>Not verified yet</b> ')+vbtn(r,c?'Verify again':'Verify this claim')+'</div>'}
 /* the officer's name as registered in ATR-DBMS; an office login has none, so the name is typed */
 function officer(){try{return tidy((JSON.parse(localStorage.getItem('atrScope')||'null')||{}).name)}catch(e){return ''}}
-$('verPts').innerHTML='<div class="note">Answer the points that you have checked.</div>'+VPTS.map(p=>`<fieldset><legend>(${p.k}) ${p.q}</legend><div class="vpick">${p.o.map(o=>`<label><input type="radio" name="v_${p.k}" value="${o}">${o==='Before'?'Before 13.12.2005':o==='After'?'After 13.12.2005':o}</label>`).join('')}</div>${p.k==='a'?'<label id="verWhyL" hidden><span class="fl" style="margin-top:8px">Reasons for not recommending</span><input type="text" id="verWhy" maxlength="300"></label>':''}</fieldset>`).join('');
+$('verPts').innerHTML='<div class="note">Record the findings on the points verified.</div>'+VPTS.map(p=>`<fieldset><legend>(${p.k}) ${p.q}</legend><div class="vpick">${p.o.map(o=>`<label><input type="radio" name="v_${p.k}" value="${o}">${p.k==='b'?(o==='Prior'?'Prior to 13.12.2005':'Post 13.12.2005'):o}</label>`).join('')}</div>${p.k==='a'?'<label id="verWhyL" hidden><span class="fl" style="margin-top:8px">Reasons for not recommending</span><input type="text" id="verWhy" maxlength="300"></label>':''}</fieldset>`).join('');
 let verRec=null;const vval=n=>$('verForm').querySelector(`input[name="${n}"]:checked`)?.value||'';
-function verShow(){$('verPts').hidden=vval('vres')!=='NOT OK';$('verWhyL').hidden=vval('v_a')!=='No'}
+function verShow(){$('verPts').hidden=vval('vres')!==VBAD;$('verWhyL').hidden=vval('v_a')!=='No'}
 $('verForm').onchange=verShow;
 function openVerify(r){verRec=r;$('verForm').reset();$('verErr').textContent='';$('verSave').disabled=false;
   $('verWho').textContent=[r.name,'ROFR ID '+r.id,r.patta&&r.patta!=='-'?'Patta '+r.patta:'',fmt(r.area,2)+' acres',r.beat?'Beat '+r.beat.replace(/ beat$/i,''):''].filter(Boolean).join(' · ');
@@ -708,10 +710,10 @@ function sendChecks(){return sending=sending||(async()=>{
     else q.err=j.message||j.error||'not accepted'}
   vqKeep()})().finally(()=>{sending=null})}
 $('verForm').onsubmit=async e=>{e.preventDefault();const r=verRec,by=tidy($('verBy').value),result=vval('vres'),bad=t=>{$("verErr").textContent=t;if(t)$("verErr").scrollIntoView({block:"center"})};
-  if(!by)return bad('Type the name of the officer.');if(!result)return bad('Choose the result: all are OK, or Not OK.');
+  if(!by)return bad('Type the name of the officer.');if(!result)return bad('Choose the result of the verification.');
   const q={uid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:Date.now(),id:r.id,by,result,why:'',note:tidy($('verNote').value)};if(DUP.has(r.id))q.name=r.name;
-  if(result==='NOT OK'){VPTS.forEach(p=>q[p.k]=vval('v_'+p.k));if(q.a==='No')q.why=tidy($('verWhy').value);
-    if(!VPTS.some(p=>q[p.k]===p.bad))return bad('Mark at least one point (a) to (h) that is not OK.');
+  if(result===VBAD){VPTS.forEach(p=>q[p.k]=vval('v_'+p.k));if(q.a==='No')q.why=tidy($('verWhy').value);
+    if(!VPTS.some(p=>q[p.k]===p.bad))return bad('Mark at least one point (a) to (h) that is not in order.');
     if(q.a==='No'&&!q.why)return bad('Write the reasons for not recommending in point (a).')}
   bad('');$('verSave').disabled=true;$('verSave').textContent='Saving…';
   if(sending)await sending;

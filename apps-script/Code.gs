@@ -18,12 +18,14 @@
 const SHEET_ID = '13Km-9I035ix5Un9ob4tsLFg52CK0aGBa3WBLR8JQ96k';
 const SHEET_NAME = 'ROFR';
 const CHECK_NAME = 'Verification';
+/* the same words as in the page */
+const RESULT_OK = 'Verified and found in order', RESULT_BAD = 'Verified and found not in order';
 /* Headings of the tab "Verification", in the order of the columns, each with its short name in the page */
 const CHECK_COLS = [
   ['on', 'Verified on'], ['id', 'ROFR_ID'], ['name', 'Name'], ['father', 'Father_name'], ['patta', 'Patta_No'], ['division', 'Division'], ['range', 'Range'],
   ['section', 'Section'], ['beat', 'Beat'], ['by', 'Verified by'], ['result', 'Result'],
   ['a', '(a) Recommended by DFO during RoFR process'], ['why', '(a) Reasons for not recommending'],
-  ['b', '(b) Occupied RF area before or after 13.12.2005'], ['c', '(c) Duplicate or overlapping with earlier claims'],
+  ['b', '(b) Occupied RF area prior or post 13.12.2005'], ['c', '(c) Duplicate or overlapping with earlier claims'],
   ['d', '(d) Claim area manipulated for welfare schemes'], ['e', '(e) Falls in deemed forest'], ['f', '(f) Falls outside RF'],
   ['g', '(g) Falls in plantations raised by FD/FDC'], ['h', '(h) Encroachment beyond allotted area'],
   ['note', 'Remarks'], ['uid', 'Entry ID']];
@@ -112,17 +114,17 @@ function checks_() {
 /** Adds one row. The claimant's details are taken from the register, not from the page. The same entry sent twice is saved once. */
 function verifyClaim_(q) {
   const text = function (v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); };
-  const pick = function (v, list) { v = text(v, 10); return list.indexOf(v) >= 0 ? v : ''; };
+  const pick = function (v, list) { v = text(v, 60); return list.indexOf(v) >= 0 ? v : ''; };
   const bad = function (m) { return { error: 'BAD', message: m }; };
-  const e = { id: text(q.id, 40), by: text(q.by, 80), result: pick(q.result, ['OK', 'NOT OK']), note: text(q.note, 500), uid: text(q.uid, 40) };
+  const e = { id: text(q.id, 40), by: text(q.by, 80), result: pick(q.result, [RESULT_OK, RESULT_BAD]), note: text(q.note, 500), uid: text(q.uid, 40) };
   if (!e.id || !e.uid) return bad('The entry is not complete');
   if (!e.by) return bad('The name of the officer is missing');
   if (!e.result) return bad('The result is missing');
-  if (e.result === 'NOT OK') {
+  if (e.result === RESULT_BAD) {
     'acdefgh'.split('').forEach(function (k) { e[k] = pick(q[k], ['Yes', 'No']); });
-    e.b = pick(q.b, ['Before', 'After']);
+    e.b = pick(q.b, ['Prior', 'Post']);
     if (e.a === 'No') e.why = text(q.why, 300);
-    if (e.a !== 'No' && e.b !== 'After' && !'cdefgh'.split('').some(function (k) { return e[k] === 'Yes'; })) return bad('No point is marked as not OK');
+    if (e.a !== 'No' && e.b !== 'Post' && !'cdefgh'.split('').some(function (k) { return e[k] === 'Yes'; })) return bad('No point is marked as not in order');
   }
   // the time on the phone (an entry can be sent later), but never in the future
   const at = Math.min(Number(q.at) || Date.now(), Date.now());
