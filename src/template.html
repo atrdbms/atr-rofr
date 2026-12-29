@@ -357,6 +357,11 @@ const beatLine=L.featureGroup(beatFill.getLayers().map(p=>L.polygon(p._ll,{color
 const beatNames=L.layerGroup();
 const beatL=L.layerGroup([beatFill,beatLine,beatNames]).addTo(map);
 lc.addOverlay(beatL,'Beat boundary');
+/* village survey numbers: the same layer as on the Encroachment and Forest Area maps, loaded when it is first switched on */
+const surveyL=L.layerGroup();let surveyReady=null;
+surveyL.on('add',()=>{surveyReady=surveyReady||new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://atrdbms.github.io/forest-area-database/survey/survey.js';s.onload=()=>ok(surveyL.addLayer(atrSurveyLayer()));s.onerror=no;document.head.appendChild(s)})
+  .catch(()=>{surveyReady=null;$('locMsg').textContent='The village survey maps could not be loaded. Switch the layer off and on to try again.'})});
+lc.addOverlay(surveyL,'Village survey numbers');
 /* a point inside the beat for its name: middle of the widest stretch, tried on 9 lines across the part with most points */
 function beatCentre(ll){const ring=ll.map(rs=>rs[0]).sort((a,b)=>b.length-a.length)[0];
   const ys=ring.map(p=>p[0]),lo=Math.min(...ys),hi=Math.max(...ys);let best=null;
