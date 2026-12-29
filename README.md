@@ -10,6 +10,9 @@ Dashboard for Recognition of Forest Rights (Forest Rights Act, 2006) titles in A
 - **Records** – beneficiary register, sortable, Download PDF (landscape A4) and CSV export of all sheet columns
 - **Reports** – Download PDF (logos, active filters, key figures), summary tables (by Range, Year, Division, Section, Beat, Grampanchayat, Mandal, Habitation, Compartment, Community, Area class), Range × Community × Year table, data-quality checks, print
 
+## Verification of claims
+In a title's box on the map, and in the Verification column of the Records table, an officer can verify the claim: "Verified by" (the name registered in ATR-DBMS), then "Verified, all are OK (genuine patta)" or "Not OK" with the points (a) to (h). Each entry is a new row in the tab `Verification` of the ROFR sheet, and the newest one counts. The register tab is never changed. Without internet the entry waits on the device and is sent the next time this page is open with internet. There is a Verification filter, a summary "By Verification", and the points are in the CSV export.
+
 ## Data
 The Google Sheet `ROFR` (tab `ROFR`) is **Restricted**. The page reads it through `apps-script/Code.gs`, a Google Apps Script web app that runs in the sheet owner's account, after the user types the passcode. It reads again every 10 minutes while open.
 The claim boundaries carry names and patta numbers, so they are kept in a private Drive file and come through the same script.
