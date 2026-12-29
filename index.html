@@ -772,7 +772,7 @@ tbody tr:hover{background:#f7faf5}
 #verForm{padding:16px;display:grid;gap:12px}#verForm h2{margin:0;font-size:18px;color:var(--g2)}#verForm [hidden]{display:none}
 #verForm input[type=text],#verForm textarea{width:100%;font:inherit;font-size:16px;border:1px solid #cfd6cc;border-radius:7px;padding:8px}#verForm input[readonly]{background:#f1f3ee}
 #verForm fieldset{border:0;padding:0;margin:0}#verForm legend,#verForm .fl{font-weight:600;padding:0;margin-bottom:4px;display:block}
-.vpick{display:flex;flex-wrap:wrap;gap:8px}.vpick label{display:flex;align-items:center;gap:7px;border:1px solid #cfd6cc;border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}.vpick input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--g)}.vpick label:has(input:checked){border-color:var(--g);background:#e3f4e8;font-weight:600}
+.vpick{display:flex;flex-wrap:wrap;gap:8px}.vpick label{display:flex;align-items:center;gap:7px;border:1px solid #cfd6cc;border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}.vpick input{flex:none;min-height:0;width:18px;height:18px;margin:0;accent-color:var(--g)}.vpick label:has(input:checked){border-color:var(--g);background:#e3f4e8;font-weight:600}
 #verPts{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:12px}#verErr{color:#a33;font-size:14px}#verErr:empty{display:none}.vend{display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:#fff;padding:10px 0 2px}
 .dq li{margin:3px 0}
 footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
@@ -911,7 +911,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
 <dialog id="verDlg" aria-labelledby="verT"><form id="verForm" novalidate>
   <div><h2 id="verT">Verify RoFR claim</h2><div class="note" id="verWho"></div></div>
   <label><span class="fl">Verified by</span><input type="text" id="verBy" maxlength="80" autocomplete="name" placeholder="Officer name"></label>
-  <fieldset><legend>Result</legend><div class="vpick"><label><input type="radio" name="vres" value="Verified and found in order">Verified and found in order</label><label><input type="radio" name="vres" value="Verified and found not in order">Verified and found not in order</label></div></fieldset>
+  <fieldset><legend>Result</legend><div class="vpick"><label><input type="radio" name="vres" value="Verified and found in order (Eligible patta holder)">Verified and found in order (Eligible patta holder)</label><label><input type="radio" name="vres" value="Verified and found not in order (Not eligible patta holder)">Verified and found not in order (Not eligible patta holder)</label></div></fieldset>
   <div id="verPts" hidden></div>
   <label><span class="fl">Remarks (optional)</span><textarea id="verNote" rows="2" maxlength="500"></textarea></label>
   <div id="verErr" role="alert"></div>
@@ -1384,7 +1384,7 @@ function norm(r){
 let ALL=[],F=[];
 const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG'],['ver','f_ver']];
 /* the two results of a verification, in the same words everywhere: form, map, register, reports, CSV and the sheet */
-const VOK='Verified and found in order',VBAD='Verified and found not in order';
+const VOK='Verified and found in order (Eligible patta holder)',VBAD='Verified and found not in order (Not eligible patta holder)';
 const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0]),ver:[VOK,VBAD,'Not verified']};
 
 /* ---------- map ---------- */
@@ -1646,7 +1646,7 @@ function drawCharts(){
 function drawKpis(){
   const area=F.reduce((s,r)=>s+r.area,0),n=F.length,hab=new Set(F.map(r=>r.hab)).size,ch=F.filter(r=>r.tribe==='ST Chenchu').length,la=F.filter(r=>r.tribe==='ST Lambada').length;
   const yrs=[...new Set(F.map(r=>r.year))].sort();
-  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders'],[fmt(F.filter(r=>r.chk).length),`Claims verified (${fmt(F.filter(r=>r.ver===VBAD).length)} found not in order)`]];
+  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders'],[fmt(F.filter(r=>r.chk).length),`Claims verified (${fmt(F.filter(r=>r.ver===VBAD).length)} not eligible)`]];
   $('kpis').innerHTML=$('kpis2').innerHTML=k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
@@ -1808,11 +1808,11 @@ function findDup(){const n=new Map();ALL.forEach(r=>n.set(r.id,(n.get(r.id)||0)+
 /* joins the newest verification to each record */
 function joinChecks(){const m=new Map();
   for(const c of [...CHECKS,...vq.map(q=>({...q,on:istText(q.at),wait:!q.sent}))]){const k=vkey(c.id,c.name),o=m.get(k);if(!o||String(c.on)>=String(o.on))m.set(k,c)}
-  ALL.forEach(r=>{const c=r.id?m.get(vkey(r.id,r.name)):null;r.chk=c||null;r.ver=!c?'Not verified':c.result===VOK?VOK:VBAD})}
+  ALL.forEach(r=>{const c=r.id?m.get(vkey(r.id,r.name)):null;r.chk=c||null;r.ver=!c?'Not verified':/not in order/.test(c.result)?VBAD:VOK})}
 const verIssues=c=>VPTS.filter(p=>c[p.k]===p.bad).map(p=>`(${p.k}) ${p.s}: ${c[p.k]}${p.k==='a'&&c.why?' – '+c.why:''}`);
 const vbtn=(r,t,cls='')=>r.id?`<button type="button" class="vbtn ${cls}" data-vk="${esc(vkey(r.id,r.name))}">${t}</button>`:'';
 const vcls=r=>r.ver===VBAD?'bad':r.chk?'ok':'';
-const verCell=r=>vbtn(r,r.chk?(r.ver===VOK?'✓ Found in order':'✗ Found not in order'):'Verify',vcls(r));
+const verCell=r=>vbtn(r,r.chk?(r.ver===VOK?'✓ Eligible patta holder':'✗ Not eligible patta holder'):'Verify',vcls(r));
 function verBox(r){const c=r.chk;return `<div class="vstat ${vcls(r)}">`+(c?`<b>${r.ver===VOK?'✓ ':'✗ '}${r.ver}</b>${r.ver===VOK?'':`<ul>${verIssues(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}${c.note?`<div>${esc(c.note)}</div>`:''}<div class="note">Verified by ${esc(c.by)} · ${esc(c.on)}${c.wait?' · waiting for internet':''}</div>`:'<b>Not verified yet</b> ')+vbtn(r,c?'Verify again':'Verify this claim')+'</div>'}
 /* the officer's name as registered in ATR-DBMS; an office login has none, so the name is typed */
 function officer(){try{return tidy((JSON.parse(localStorage.getItem('atrScope')||'null')||{}).name)}catch(e){return ''}}

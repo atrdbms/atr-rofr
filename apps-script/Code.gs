@@ -18,8 +18,8 @@
 const SHEET_ID = '13Km-9I035ix5Un9ob4tsLFg52CK0aGBa3WBLR8JQ96k';
 const SHEET_NAME = 'ROFR';
 const CHECK_NAME = 'Verification';
-/* the same words as in the page */
-const RESULT_OK = 'Verified and found in order', RESULT_BAD = 'Verified and found not in order';
+/* The page gives the words of the result, with a note in brackets; "not in order" in them decides */
+const RESULT_OK = /^Verified and found in order\b/, RESULT_BAD = /^Verified and found not in order\b/;
 /* Headings of the tab "Verification", in the order of the columns, each with its short name in the page */
 const CHECK_COLS = [
   ['on', 'Verified on'], ['id', 'ROFR_ID'], ['name', 'Name'], ['father', 'Father_name'], ['patta', 'Patta_No'], ['division', 'Division'], ['range', 'Range'],
@@ -116,11 +116,11 @@ function verifyClaim_(q) {
   const text = function (v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); };
   const pick = function (v, list) { v = text(v, 60); return list.indexOf(v) >= 0 ? v : ''; };
   const bad = function (m) { return { error: 'BAD', message: m }; };
-  const e = { id: text(q.id, 40), by: text(q.by, 80), result: pick(q.result, [RESULT_OK, RESULT_BAD]), note: text(q.note, 500), uid: text(q.uid, 40) };
+  const e = { id: text(q.id, 40), by: text(q.by, 80), result: text(q.result, 100), note: text(q.note, 500), uid: text(q.uid, 40) };
   if (!e.id || !e.uid) return bad('The entry is not complete');
   if (!e.by) return bad('The name of the officer is missing');
-  if (!e.result) return bad('The result is missing');
-  if (e.result === RESULT_BAD) {
+  if (!RESULT_OK.test(e.result) && !RESULT_BAD.test(e.result)) return bad('The result is missing');
+  if (RESULT_BAD.test(e.result)) {
     'acdefgh'.split('').forEach(function (k) { e[k] = pick(q[k], ['Yes', 'No']); });
     e.b = pick(q.b, ['Prior', 'Post']);
     if (e.a === 'No') e.why = text(q.why, 300);
