@@ -3,9 +3,10 @@
  *
  * The Google Sheet "ROFR" is Restricted. The website reads it only through this script.
  *  - login     : checks the passcode and gives a sign-in token. 15 wrong tries stop all logins for 10 minutes.
- *  - getRofr   : the register and the claim boundaries. Needs the token. Changing the passcode ends every token.
+ *  - getRofr   : the register, the claim boundaries and the verifications. Needs the token. Changing the passcode ends every token.
  *  - getTotals : four totals for the public website (titles, acres, habitations, mandals). Open; no names or places.
- * The script only reads the sheet. It never changes it.
+ *  - verifyClaim : saves an officer's verification of one claim in the tab "Verification". Needs the token.
+ * The register itself (tab ROFR) is never changed. The script only adds rows to the tab "Verification", which it makes itself.
  *
  * Script properties (Project Settings > Script properties). Never write their values in this file, which is public:
  *  - PASSCODE       : the passcode staff type on the RoFR page. Without it the register stays closed.
@@ -16,6 +17,18 @@
  */
 const SHEET_ID = '13Km-9I035ix5Un9ob4tsLFg52CK0aGBa3WBLR8JQ96k';
 const SHEET_NAME = 'ROFR';
+const CHECK_NAME = 'Verification';
+/* The page gives the words of the result, with a note in brackets; "not in order" in them decides */
+const RESULT_OK = /^Verified and found in order\b/, RESULT_BAD = /^Verified and found not in order\b/;
+/* Headings of the tab "Verification", in the order of the columns, each with its short name in the page */
+const CHECK_COLS = [
+  ['on', 'Verified on'], ['id', 'ROFR_ID'], ['name', 'Name'], ['father', 'Father_name'], ['patta', 'Patta_No'], ['division', 'Division'], ['range', 'Range'],
+  ['section', 'Section'], ['beat', 'Beat'], ['by', 'Verified by'], ['result', 'Result'],
+  ['a', '(a) Recommended by DFO during RoFR process'], ['why', '(a) Reasons for not recommending'],
+  ['b', '(b) Occupied RF area prior or post 13.12.2005'], ['c', '(c) Duplicate or overlapping with earlier claims'],
+  ['d', '(d) Claim area manipulated for welfare schemes'], ['e', '(e) Falls in deemed forest'], ['f', '(f) Falls outside RF'],
+  ['g', '(g) Falls in plantations raised by FD/FDC'], ['h', '(h) Encroachment beyond allotted area'],
+  ['note', 'Remarks'], ['uid', 'Entry ID']];
 const MAX_WRONG = 15, WAIT_SECONDS = 600;
 
 function doGet(e) {
@@ -38,7 +51,11 @@ function handle_(action, req) {
     if (action === 'getRofr') {
       if (!prop_('PASSCODE')) return { error: 'SETUP', message: 'The passcode is not set yet' };
       if (!req.token || String(req.token) !== token_()) return { error: 'AUTH', message: 'Passcode required' };
-      return { ok: true, data: { rows: rows_(), claims: claims_() } };
+      return { ok: true, data: { rows: rows_(), claims: claims_(), checks: checks_() } };
+    }
+    if (action === 'verifyClaim') {
+      if (!prop_('PASSCODE') || !req.token || String(req.token) !== token_()) return { error: 'AUTH', message: 'Passcode required' };
+      return verifyClaim_(req.entry || {});
     }
     return { error: 'Unknown action' };
   } catch (err) {
@@ -80,6 +97,77 @@ function rows_() {
   if (!sh) throw new Error('Tab "' + SHEET_NAME + '" not found');
   return sh.getDataRange().getDisplayValues().filter(function (r) { return r.some(function (c) { return c.trim() !== ''; }); });
 }
+
+/** Every verification, oldest first: [{on, id, name, by, result, a..h, why, note, uid}] */
+function checks_() {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(CHECK_NAME);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const v = sh.getDataRange().getDisplayValues(), h = v[0].map(function (x) { return x.trim(); });
+  const send = ['on', 'id', 'name', 'by', 'result', 'a', 'why', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'note', 'uid'];
+  return v.slice(1).map(function (r) {
+    const o = {};
+    CHECK_COLS.forEach(function (c) { const i = h.indexOf(c[1]); if (i >= 0 && send.indexOf(c[0]) >= 0) o[c[0]] = r[i].trim(); });
+    return o;
+  }).filter(function (o) { return o.id; });
+}
+
+/** Adds one row. The claimant's details are taken from the register, not from the page. The same entry sent twice is saved once. */
+function verifyClaim_(q) {
+  const text = function (v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); };
+  const pick = function (v, list) { v = text(v, 60); return list.indexOf(v) >= 0 ? v : ''; };
+  const bad = function (m) { return { error: 'BAD', message: m }; };
+  const e = { id: text(q.id, 40), by: text(q.by, 80), result: text(q.result, 100), note: text(q.note, 500), uid: text(q.uid, 40) };
+  if (!e.id || !e.uid) return bad('The entry is not complete');
+  if (!e.by) return bad('The name of the officer is missing');
+  if (!RESULT_OK.test(e.result) && !RESULT_BAD.test(e.result)) return bad('The result is missing');
+  if (RESULT_BAD.test(e.result)) {
+    'acdefgh'.split('').forEach(function (k) { e[k] = pick(q[k], ['Yes', 'No']); });
+    e.b = pick(q.b, ['Prior', 'Post']);
+    if (e.a === 'No') e.why = text(q.why, 300);
+    if (e.a !== 'No' && e.b !== 'Post' && !'cdefgh'.split('').some(function (k) { return e[k] === 'Yes'; })) return bad('No point is marked as not in order');
+  }
+  // the time on the phone (an entry can be sent later), but never in the future
+  const at = Math.min(Number(q.at) || Date.now(), Date.now());
+  e.on = Utilities.formatDate(new Date(at), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const v = rows_(), h = v[0].map(function (x) { return x.trim(); });
+    const at_ = function (r, n) { const i = h.indexOf(n); return i < 0 ? '' : r[i].trim(); };
+    const plain = function (s) { return String(s || '').toLowerCase().replace(/[^a-z]/g, ''); };
+    let hit = v.slice(1).filter(function (r) { return at_(r, 'ROFR_ID') === e.id; });
+    if (hit.length > 1) hit = hit.filter(function (r) { return plain(at_(r, 'Name')) === plain(q.name); });
+    if (!hit.length) return bad('ROFR ID ' + e.id + ' is not in the register');
+    const r = hit[0];
+    e.name = at_(r, 'Name'); e.father = at_(r, 'Father_name'); e.patta = at_(r, 'Patta_No');
+    e.division = at_(r, 'Division'); e.range = at_(r, 'Range'); e.section = at_(r, 'Section'); e.beat = at_(r, 'Beat');
+
+    const ss = SpreadsheetApp.openById(SHEET_ID), n = CHECK_COLS.length;
+    let sh = ss.getSheetByName(CHECK_NAME);
+    if (!sh) {
+      sh = ss.insertSheet(CHECK_NAME, ss.getSheets().length);
+      sh.getRange(1, 1, 1, n).setValues([CHECK_COLS.map(function (c) { return c[1]; })]).setFontWeight('bold').setWrap(true);
+      sh.setFrozenRows(1);
+    }
+    // columns are found by their heading, so the office may move them or add its own
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map(function (x) { return x.trim(); });
+    const col = {};
+    CHECK_COLS.forEach(function (c) { col[c[0]] = head.indexOf(c[1]); });
+    const lost = CHECK_COLS.filter(function (c) { return col[c[0]] < 0; });
+    if (lost.length) return { error: 'ERR', message: 'Heading "' + lost[0][1] + '" is missing in the tab ' + CHECK_NAME };
+    const last = sh.getLastRow();
+    if (last > 1 && sh.getRange(2, col.uid + 1, last - 1, 1).getDisplayValues().some(function (x) { return x[0].trim() === e.uid; })) return { ok: true };
+    const row = head.map(function () { return ''; });
+    CHECK_COLS.forEach(function (c) { row[col[c[0]]] = safe_(e[c[0]]); });
+    if (last + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 100);
+    sh.getRange(last + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/** Typed text must never be taken as a formula. */
+function safe_(v) { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 
 /** {p2011, p2019, p2023}, or null when the file is not set up: the register still opens without boundaries. */
 function claims_() {

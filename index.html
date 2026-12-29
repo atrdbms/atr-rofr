@@ -765,6 +765,15 @@ tbody tr:hover{background:#f7faf5}
 .pop table td{padding:2px 4px;border:0}
 .pop img{max-width:220px;max-height:160px;border-radius:6px;display:block;margin-top:6px}
 .note{font-size:12.5px;color:var(--mute)}
+.chip[hidden]{display:none}
+.vstat{margin:0 0 6px;padding:6px 8px;border-radius:8px;background:#f1f3ee;font-size:13px}.vstat.ok{background:#e3f4e8}.vstat.bad{background:#fdebe7}.vstat ul{margin:3px 0;padding-left:17px}
+.vbtn{min-height:32px;padding:4px 10px;font-size:13px}td .vbtn{white-space:nowrap;background:#fff;color:var(--g2)}td .vbtn.ok{background:#e3f4e8;border-color:#9fd0ae}td .vbtn.bad{background:#fdebe7;border-color:#e3a99c;color:#8c2413}
+#verDlg{border:0;border-radius:12px;padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100vh - 20px);color:var(--ink);box-shadow:0 8px 40px #0007}#verDlg::backdrop{background:#0a2516b3}
+#verForm{padding:16px;display:grid;gap:12px}#verForm h2{margin:0;font-size:18px;color:var(--g2)}#verForm [hidden]{display:none}
+#verForm input[type=text],#verForm textarea{width:100%;font:inherit;font-size:16px;border:1px solid #cfd6cc;border-radius:7px;padding:8px}#verForm input[readonly]{background:#f1f3ee}
+#verForm fieldset{border:0;padding:0;margin:0}#verForm legend,#verForm .fl{font-weight:600;padding:0;margin-bottom:4px;display:block}
+.vpick{display:flex;flex-wrap:wrap;gap:8px}.vpick label{display:flex;align-items:center;gap:7px;border:1px solid #cfd6cc;border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}.vpick input{flex:none;min-height:0;width:18px;height:18px;margin:0;accent-color:var(--g)}.vpick label:has(input:checked){border-color:var(--g);background:#e3f4e8;font-weight:600}
+#verPts{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:12px}#verErr{color:#a33;font-size:14px}#verErr:empty{display:none}.vend{display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:#fff;padding:10px 0 2px}
 .dq li{margin:3px 0}
 footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
 .printhead{display:none}
@@ -821,9 +830,10 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
     <label>Community<select id="f_tribe"></select></label>
     <label>Area class<select id="f_areaC"></select></label>
     <label>Age group<select id="f_ageG"></select></label>
+    <label>Verification<select id="f_ver"></select></label>
     <label>Search name / patta / ID<input id="f_q" type="search" placeholder="e.g. Lingaiah"></label>
     <div class="fbtns"><button id="reset" class="alt" type="button">Reset</button><button id="print" type="button">Print</button></div>
-    <div class="status"><span id="src" class="chip warn">Loading data…</span><span id="count"></span><button id="reload" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Sync now</button><button id="keepOff" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px" hidden>Keep titles for offline use</button><button id="ftoggle" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Hide filters</button></div>
+    <div class="status"><span id="src" class="chip warn">Loading data…</span><span id="count"></span><span id="verPend" class="chip warn" hidden></span><button id="reload" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Sync now</button><button id="keepOff" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px" hidden>Keep titles for offline use</button><button id="ftoggle" class="alt noprint" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">Hide filters</button></div>
   </section>
 
   <section class="view" id="v_dashboard">
@@ -873,7 +883,7 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
       <div class="scroll"><table id="reg"></table></div>
       <div class="pager"><span id="pinfo"></span><button class="alt" id="prev" type="button">‹ Prev</button><button class="alt" id="next" type="button">Next ›</button>
         <select id="psize" aria-label="Rows per page"><option>25</option><option selected>50</option><option>100</option><option value="100000">All</option></select></div>
-      <p class="note noprint">Click a row to see that title on the map.</p>
+      <p class="note noprint">Click a row to see that title on the map. Press the button in the Verification column to verify the claim.</p>
     </section>
   </section>
 
@@ -898,6 +908,15 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
   <h2 id="passT">Enter passcode</h2><p class="note" id="passNote">The RoFR register is protected. Ask the ATR office for the passcode.</p>
   <input type="password" id="passIn" autocomplete="off" placeholder="Passcode" aria-label="Passcode"><button type="submit" id="passBtn">Open register</button><button type="button" id="passMap" class="alt" hidden>Show the map without titles</button><div class="passerr" id="passErr" aria-live="polite"></div>
 </form></div>
+<dialog id="verDlg" aria-labelledby="verT"><form id="verForm" novalidate>
+  <div><h2 id="verT">Verify RoFR claim</h2><div class="note" id="verWho"></div></div>
+  <label><span class="fl">Verified by</span><input type="text" id="verBy" maxlength="80" autocomplete="name" placeholder="Officer name"></label>
+  <fieldset><legend>Result</legend><div class="vpick"><label><input type="radio" name="vres" value="Verified and found in order (Eligible patta holder)">Verified and found in order (Eligible patta holder)</label><label><input type="radio" name="vres" value="Verified and found not in order (Not eligible patta holder)">Verified and found not in order (Not eligible patta holder)</label></div></fieldset>
+  <div id="verPts" hidden></div>
+  <label><span class="fl">Remarks (optional)</span><textarea id="verNote" rows="2" maxlength="500"></textarea></label>
+  <div id="verErr" role="alert"></div>
+  <div class="vend"><button type="button" class="alt" id="verCancel">Cancel</button><button type="submit" id="verSave">Save verification</button></div>
+</form></dialog>
 <footer>Source: RoFR register (Google Sheet “ROFR”), Amrabad Tiger Reserve. Map imagery © Google / Esri, Maxar; street map © OpenStreetMap contributors.</footer>
 
 <script>/* Leaflet 1.9.4 */
@@ -1363,8 +1382,10 @@ function norm(r){
     lat:parseFloat(r.Latitude),lng:parseFloat(r.Longitude),_raw:r};
 }
 let ALL=[],F=[];
-const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG']];
-const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0])};
+const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG'],['ver','f_ver']];
+/* the two results of a verification, in the same words everywhere: form, map, register, reports, CSV and the sheet */
+const VOK='Verified and found in order (Eligible patta holder)',VBAD='Verified and found not in order (Not eligible patta holder)';
+const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0]),ver:[VOK,VBAD,'Not verified']};
 
 /* ---------- map ---------- */
 const map=L.map('map',{preferCanvas:true,minZoom:3 /* without this, adding the Cartosat layer (from zoom 15) offline would zoom the map in */}).setView([16.28,78.75],10);
@@ -1548,7 +1569,7 @@ function popup(r){
   const KNOWN=new Set(['ROFR_ID','Division','Range','Section','Beat','Compt_No','Name','Father_name','Age','Caste','Patta_No','Year','Photo_url','Passbook_Photo','Area_acres','District','Grampanchayat','Mandal','Habitation','Latitude','Longitude']);
   const extra=Object.entries(r._raw).filter(([k,v])=>!KNOWN.has(k)&&tidy(v)).map(([k,v])=>[k.replace(/_/g,' '),tidy(v)]);
   const rows=[['ROFR ID',r.id],['Year',r.year],['Father',r.father],['Age',r.age],['Community',r.caste],['Patta No.',r.patta],['Area',fmt(r.area,2)+' acres'],['Habitation',r.hab],['Mandal / GP',r.mandal+' / '+r.gp],['Range / Section',r.rng+' / '+r.sec],['Beat / Compt.',r.beat+' / '+r.comp],['Lat, Long',r.lat+', '+r.lng],...extra];
-  return `<div class="pop"><h3>${esc(r.name)}</h3><table>${rows.map(x=>`<tr><td style="color:#5d6b62">${x[0]}</td><td><b>${esc(x[1])}</b></td></tr>`).join('')}</table>`+
+  return `<div class="pop"><h3>${esc(r.name)}</h3>${verBox(r)}<table>${rows.map(x=>`<tr><td style="color:#5d6b62">${x[0]}</td><td><b>${esc(x[1])}</b></td></tr>`).join('')}</table>`+
    (r.fid?`<img src="https://drive.google.com/thumbnail?id=${esc(r.fid)}&sz=w400" alt="Passbook photo" onerror="this.remove()">`:'')+
    (r.photo?`<a href="${esc(r.photo)}" target="_blank" rel="noopener">Open passbook photo ↗</a> · `:'')+
    `<a href="https://www.google.com/maps?q=${r.lat},${r.lng}" target="_blank" rel="noopener">Google Maps ↗</a></div>`;
@@ -1625,12 +1646,12 @@ function drawCharts(){
 function drawKpis(){
   const area=F.reduce((s,r)=>s+r.area,0),n=F.length,hab=new Set(F.map(r=>r.hab)).size,ch=F.filter(r=>r.tribe==='ST Chenchu').length,la=F.filter(r=>r.tribe==='ST Lambada').length;
   const yrs=[...new Set(F.map(r=>r.year))].sort();
-  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders']];
+  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders'],[fmt(F.filter(r=>r.chk).length),`Claims verified (${fmt(F.filter(r=>r.ver===VBAD).length)} not eligible)`]];
   $('kpis').innerHTML=$('kpis2').innerHTML=k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
 /* ---------- summary report ---------- */
-const SUMK=[['rng','Range'],['year','Year'],['dist','District'],['div','Division'],['sec','Section'],['beat','Beat'],['gp','Grampanchayat'],['mandal','Mandal'],['hab','Habitation'],['comp','Compartment'],['tribe','Community'],['areaC','Area class']];
+const SUMK=[['rng','Range'],['year','Year'],['dist','District'],['div','Division'],['sec','Section'],['beat','Beat'],['gp','Grampanchayat'],['mandal','Mandal'],['hab','Habitation'],['comp','Compartment'],['tribe','Community'],['areaC','Area class'],['ver','Verification']];
 let sumK='rng',sumRows=[];
 $('sumTabs').innerHTML=SUMK.map(([k,l])=>`<button type="button" data-k="${k}" class="${k===sumK?'on':''}">By ${l}</button>`).join('');
 $('sumTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;sumK=b.dataset.k;[...$('sumTabs').children].forEach(x=>x.classList.toggle('on',x===b));drawSum()};
@@ -1653,18 +1674,19 @@ function drawSum(){
 let sumH=[];
 
 /* ---------- register ---------- */
-const REGC=[['id','ID'],['name','Name'],['father','Father name'],['age','Age'],['tribe','Community'],['patta','Patta No.'],['year','Year'],['area','Area (ac)'],['hab','Habitation'],['mandal','Mandal'],['gp','Grampanchayat'],['dist','District'],['rng','Range'],['sec','Section'],['beat','Beat'],['comp','Compt.']];
+const REGC=[['id','ID'],['name','Name'],['ver','Verification'],['father','Father name'],['age','Age'],['tribe','Community'],['patta','Patta No.'],['year','Year'],['area','Area (ac)'],['hab','Habitation'],['mandal','Mandal'],['gp','Grampanchayat'],['dist','District'],['rng','Range'],['sec','Section'],['beat','Beat'],['comp','Compt.']];
 let sortC='id',sortD=1,page=0;
 function sorted(){const num=['id','age','area','comp','year'].includes(sortC);return [...F].sort((a,b)=>{let x=a[sortC],y=b[sortC];if(num){x=parseFloat(x)||0;y=parseFloat(y)||0;return (x-y)*sortD}return String(x).localeCompare(String(y))*sortD})}
 function drawReg(){
   const ps=+$('psize').value,S=sorted(),pages=Math.max(1,Math.ceil(S.length/ps));page=Math.min(page,pages-1);
   const rows=S.slice(page*ps,page*ps+ps);
   $('reg').innerHTML=`<thead><tr><th>S.No</th>${REGC.map(([k,l])=>`<th data-k="${k}" class="${['age','area','comp'].includes(k)?'n':''}">${l}${sortC===k?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
-   rows.map((r,i)=>`<tr data-id="${esc(r.id)}"><td>${page*ps+i+1}</td>${REGC.map(([k])=>`<td class="${['age','area','comp'].includes(k)?'n':''}">${esc(k==='area'?fmt(r.area,2):r[k])}</td>`).join('')}</tr>`).join('')+'</tbody>'+
-   `<tfoot><tr><td colspan="8">Total: ${fmt(F.length)} titles</td><td class="n">${fmt(F.reduce((s,r)=>s+r.area,0),2)}</td><td colspan="7"></td></tr></tfoot>`;
+   rows.map((r,i)=>`<tr data-id="${esc(r.id)}"><td>${page*ps+i+1}</td>${REGC.map(([k])=>`<td class="${['age','area','comp'].includes(k)?'n':''}">${k==='ver'?verCell(r):esc(k==='area'?fmt(r.area,2):r[k])}</td>`).join('')}</tr>`).join('')+'</tbody>'+
+   `<tfoot><tr><td colspan="9">Total: ${fmt(F.length)} titles</td><td class="n">${fmt(F.reduce((s,r)=>s+r.area,0),2)}</td><td colspan="7"></td></tr></tfoot>`;
   $('pinfo').textContent=`Page ${page+1} of ${pages} · ${fmt(S.length)} records`;
 }
 $('reg').onclick=e=>{const th=e.target.closest('th[data-k]');if(th){const k=th.dataset.k;sortD=sortC===k?-sortD:1;sortC=k;drawReg();return}
+  if(e.target.closest('.vbtn'))return;
   const tr=e.target.closest('tr[data-id]');if(tr){const m=markers[tr.dataset.id];if(m){needFit=false;location.hash='map';show('map');map.invalidateSize();map.setView(m.getLatLng(),17);setTimeout(()=>m.openPopup(),400)}}};
 $('prev').onclick=()=>{page=Math.max(0,page-1);drawReg()};$('next').onclick=()=>{page++;drawReg()};$('psize').onchange=()=>{page=0;drawReg()};
 
@@ -1676,7 +1698,7 @@ function csv(name,head,rows){
 }
 const stamp=()=>new Date().toISOString().slice(0,10);
 $('expSum').onclick=()=>csv(`RoFR_summary_by_${sumK}_${stamp()}.csv`,sumH,sumRows);
-$('expReg').onclick=()=>{const cols=[...new Set(ALL.flatMap(r=>Object.keys(r._raw)))];csv(`RoFR_register_${stamp()}.csv`,[...cols,'Community (grouped)'],sorted().map(r=>[...cols.map(c=>r._raw[c]),r.tribe]))};
+$('expReg').onclick=()=>{const cols=[...new Set(ALL.flatMap(r=>Object.keys(r._raw)))];csv(`RoFR_register_${stamp()}.csv`,[...cols,'Community (grouped)','Verification','Verified by','Verified on',...VPTS.map(p=>`(${p.k}) ${p.s}`),'Reasons for not recommending','Verification remarks'],sorted().map(r=>{const c=r.chk||{};return [...cols.map(c=>r._raw[c]),r.tribe,r.ver,c.by,c.on,...VPTS.map(p=>c[p.k]),c.why,c.note]}))};
 function filterText(){const a=FILT.filter(([,id])=>$(id).value).map(([k,id])=>$(id).previousSibling.textContent.trim()+': '+$(id).value);if($('f_q').value)a.push('Search: '+$('f_q').value);return a.length?a.join(' · '):'All records (no filters)'}
 $('print').onclick=()=>{ $('printhead').innerHTML=`<b>${esc(document.querySelector('#menu a.on')?.textContent||'')}</b> · <b>Generated:</b> ${new Date().toLocaleString('en-IN')} · <b>Filters:</b> ${esc(filterText())}`;window.print()};
 
@@ -1763,6 +1785,71 @@ function drawDQ(){
   $('dq').innerHTML=out.map(x=>`<li>${x}</li>`).join('')||'<li>No issues found.</li>';
 }
 
+/* ---------- verification of claims by the officers ----------
+   Saved through the script to the tab "Verification" of the ROFR sheet, one row each time; the newest one counts.
+   An entry waits in localStorage until the script has accepted it, so it can be made without internet. It carries the ROFR ID, not the holder's name. */
+const VPTS=[
+  {k:'a',s:'Recommended by DFO',q:'Whether the claim was recommended by DFO during RoFR process',o:['Yes','No'],bad:'No'},
+  {k:'b',s:'Occupied RF area prior or post 13.12.2005',q:'Whether claimant occupied RF area prior or post cut off date (13.12.2005) as per map and other evidences',o:['Prior','Post'],bad:'Post'},
+  {k:'c',s:'Duplicate / overlapping',q:'Whether the claim is duplicate and overlapping with earlier claims (as per map)',o:['Yes','No'],bad:'Yes'},
+  {k:'d',s:'Area manipulated for welfare schemes',q:'Whether the claimant manipulated claim areas for welfare schemes like Rayathu Bandhu / Rayathu Bheema etc.',o:['Yes','No'],bad:'Yes'},
+  {k:'e',s:'In deemed forest',q:'Whether the claim falls in deemed forest',o:['Yes','No'],bad:'Yes'},
+  {k:'f',s:'Outside RF',q:'Whether the claim falls outside RF',o:['Yes','No'],bad:'Yes'},
+  {k:'g',s:'In FD/FDC plantation',q:'Whether the claim falls in plantations raised by FD/FDC',o:['Yes','No'],bad:'Yes'},
+  {k:'h',s:'Encroachment beyond allotted area',q:'Whether any encroachment done by claimants beyond allotted area under RoFR',o:['Yes','No'],bad:'Yes'}];
+const VQ_KEY='atr_rofr_verify_queue';let CHECKS=[],DUP=new Set(),vq=[];
+try{vq=JSON.parse(localStorage.getItem(VQ_KEY)||'[]')||[]}catch(e){}
+const vqKeep=()=>{try{localStorage.setItem(VQ_KEY,JSON.stringify(vq))}catch(e){}
+  const w=vq.filter(x=>!x.sent),n=w.length,err=w.find(x=>x.err);$('verPend').hidden=!n;$('verPend').textContent=n?`${n} verification${n>1?'s':''} not sent yet${err?': '+err.err:''}`:''};
+const vkey=(id,name)=>DUP.has(id)?id+'|'+nkey(name):id;
+const istText=t=>new Date(t+19800000).toISOString().slice(0,16).replace('T',' ');
+/* IDs on more than one record, from the whole register: for these the name is used as well */
+function findDup(){const n=new Map();ALL.forEach(r=>n.set(r.id,(n.get(r.id)||0)+1));DUP=new Set([...n].filter(x=>x[1]>1).map(x=>x[0]))}
+/* joins the newest verification to each record */
+function joinChecks(){const m=new Map();
+  for(const c of [...CHECKS,...vq.map(q=>({...q,on:istText(q.at),wait:!q.sent}))]){const k=vkey(c.id,c.name),o=m.get(k);if(!o||String(c.on)>=String(o.on))m.set(k,c)}
+  ALL.forEach(r=>{const c=r.id?m.get(vkey(r.id,r.name)):null;r.chk=c||null;r.ver=!c?'Not verified':/not in order/.test(c.result)?VBAD:VOK})}
+const verIssues=c=>VPTS.filter(p=>c[p.k]===p.bad).map(p=>`(${p.k}) ${p.s}: ${c[p.k]}${p.k==='a'&&c.why?' – '+c.why:''}`);
+const vbtn=(r,t,cls='')=>r.id?`<button type="button" class="vbtn ${cls}" data-vk="${esc(vkey(r.id,r.name))}">${t}</button>`:'';
+const vcls=r=>r.ver===VBAD?'bad':r.chk?'ok':'';
+const verCell=r=>vbtn(r,r.chk?(r.ver===VOK?'✓ Eligible patta holder':'✗ Not eligible patta holder'):'Verify',vcls(r));
+function verBox(r){const c=r.chk;return `<div class="vstat ${vcls(r)}">`+(c?`<b>${r.ver===VOK?'✓ ':'✗ '}${r.ver}</b>${r.ver===VOK?'':`<ul>${verIssues(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}${c.note?`<div>${esc(c.note)}</div>`:''}<div class="note">Verified by ${esc(c.by)} · ${esc(c.on)}${c.wait?' · waiting for internet':''}</div>`:'<b>Not verified yet</b> ')+vbtn(r,c?'Verify again':'Verify this claim')+'</div>'}
+/* the officer's name as registered in ATR-DBMS; an office login has none, so the name is typed */
+function officer(){try{return tidy((JSON.parse(localStorage.getItem('atrScope')||'null')||{}).name)}catch(e){return ''}}
+$('verPts').innerHTML='<div class="note">Record the findings on the points verified.</div>'+VPTS.map(p=>`<fieldset><legend>(${p.k}) ${p.q}</legend><div class="vpick">${p.o.map(o=>`<label><input type="radio" name="v_${p.k}" value="${o}">${p.k==='b'?(o==='Prior'?'Prior to 13.12.2005':'Post 13.12.2005'):o}</label>`).join('')}</div>${p.k==='a'?'<label id="verWhyL" hidden><span class="fl" style="margin-top:8px">Reasons for not recommending</span><input type="text" id="verWhy" maxlength="300"></label>':''}</fieldset>`).join('');
+let verRec=null;const vval=n=>$('verForm').querySelector(`input[name="${n}"]:checked`)?.value||'';
+function verShow(){$('verPts').hidden=vval('vres')!==VBAD;$('verWhyL').hidden=vval('v_a')!=='No'}
+$('verForm').onchange=verShow;
+function openVerify(r){verRec=r;$('verForm').reset();$('verErr').textContent='';$('verSave').disabled=false;
+  $('verWho').textContent=[r.name,'ROFR ID '+r.id,r.patta&&r.patta!=='-'?'Patta '+r.patta:'',fmt(r.area,2)+' acres',r.beat?'Beat '+r.beat.replace(/ beat$/i,''):''].filter(Boolean).join(' · ');
+  const me=officer();$('verBy').value=me;$('verBy').readOnly=!!me;verShow();$('verDlg').showModal();$('verDlg').scrollTop=0}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.vbtn');if(!b)return;const r=ALL.find(x=>x.id&&vkey(x.id,x.name)===b.dataset.vk);if(r)openVerify(r)});
+$('verCancel').onclick=()=>$('verDlg').close();
+/* after a change: everything except the map, so that the open record stays open */
+function verRefresh(){joinChecks();F=ALL.filter(r=>match(r));fillOptions();drawKpis();drawSum();drawReg();$('count').textContent=`Showing ${fmt(F.length)} of ${fmt(ALL.length)} titles`;
+  const p=map._popup;if(p&&map.hasLayer(p))p.update();curKey=''}
+let sending=null;
+/* sends the waiting entries. A sent one stays on the list until a sync brings it back, so that it still shows if the internet goes in between */
+function sendChecks(){return sending=sending||(async()=>{
+  for(const q of vq.filter(x=>!x.sent)){const token=tokGet();if(!token)break;const {err,...entry}=q;let j;
+    try{j=await api({action:'verifyClaim',token,entry})}catch(e){break}
+    if(j.ok){q.sent=true;delete q.err}
+    else if(j.error==='AUTH'){tokSet('');break}
+    else q.err=j.message||j.error||'not accepted'}
+  vqKeep()})().finally(()=>{sending=null})}
+$('verForm').onsubmit=async e=>{e.preventDefault();const r=verRec,by=tidy($('verBy').value),result=vval('vres'),bad=t=>{$("verErr").textContent=t;if(t)$("verErr").scrollIntoView({block:"center"})};
+  if(!by)return bad('Type the name of the officer.');if(!result)return bad('Choose the result of the verification.');
+  const q={uid:Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:Date.now(),id:r.id,by,result,why:'',note:tidy($('verNote').value)};if(DUP.has(r.id))q.name=r.name;
+  if(result===VBAD){VPTS.forEach(p=>q[p.k]=vval('v_'+p.k));if(q.a==='No')q.why=tidy($('verWhy').value);
+    if(!VPTS.some(p=>q[p.k]===p.bad))return bad('Mark at least one point (a) to (h) that is not in order.');
+    if(q.a==='No'&&!q.why)return bad('Write the reasons for not recommending in point (a).')}
+  bad('');$('verSave').disabled=true;$('verSave').textContent='Saving…';
+  if(sending)await sending;
+  vq.push(q);vqKeep();await sendChecks();$('verSave').textContent='Save verification';$('verSave').disabled=false;
+  if(q.err&&vq.includes(q)){vq=vq.filter(x=>x!==q);vqKeep();return bad('Not saved: '+q.err)}
+  $('verDlg').close();verRefresh();
+  if(!q.sent&&!isOff()&&!tokGet())askPass('Type the passcode to send the verification.',true)};
+
 /* ---------- menu / views ---------- */
 const VIEWS=['dashboard','map','records','reports'];
 function show(v){if(!VIEWS.includes(v))v='dashboard';VIEWS.forEach(x=>{$('v_'+x).hidden=x!==v});
@@ -1778,7 +1865,7 @@ const OWN_AREA=window.ATRScope||{all:true,covers:()=>true,hasPoint:()=>true,filt
 /* Claims are joined to the whole register first, so that a boundary never goes to another person of the same name in this area. */
 function onlyMine(){if(OWN_AREA.all)return;ALL=OWN_AREA.filter(ALL,r=>({division:r.div,range:r.rng,section:r.sec,beat:r.beat,lat:r.lat,lon:r.lng}));
   const mine=new Set(ALL);POLYS=POLYS.filter(p=>p.rec?mine.has(p.rec):OWN_AREA.hasPoint(p.c[0],p.c[1]))}
-function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();onlyMine();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first&&!findLayer.getLayers().length)}
+function useRows(objs,label){const first=!ALL.length;ALL=objs.map(norm).filter(r=>r.id||r.name);linkPolys();findDup();joinChecks();onlyMine();$('src').textContent=label;$('src').className='chip';drawDQ();apply(first&&!findLayer.getLayers().length)}
 /* The passcode is never kept: the script swaps it for a sign-in token, and the browser remembers only the token. */
 const TOKEN_KEY='atr_rofr_token';let tokMem='';
 const tokGet=()=>{try{return localStorage.getItem(TOKEN_KEY)||tokMem}catch(e){return tokMem}};
@@ -1852,19 +1939,21 @@ $('passForm').onsubmit=async e=>{e.preventDefault();const b=$('passBtn'),v=$('pa
     else{$('passErr').textContent='Could not check the passcode: '+err.message+'. Check the internet connection.';$('passMap').hidden=false}}
   finally{b.disabled=false}};
 function showData(d,label,old){const [h,...rows]=d.rows,head=h.map(x=>x.trim());if(!head.includes('ROFR_ID'))throw new Error('the sheet headings were not found');
-  setClaims(d.claims);
+  setClaims(d.claims);CHECKS=d.checks||[];
   useRows(rows.map(x=>Object.fromEntries(head.map((c,i)=>[c,x[i]??'']))),label);if(old)$('src').className='chip warn'}
 let loading=false;
 async function loadLive(){
   if(loading)return;const token=tokGet();if(!token){if(isOff())await openOffline();else askPass('',ALL.length>0);return}
   loading=true;$('src').textContent='Syncing with Google Sheet…';
   try{
+    if(vq.length&&!isOff())await sendChecks();
     const j=await api({action:'getRofr',token});
     if(j.error==='AUTH'){tokSet('');await dropCopy();askPass();return}
     if(j.error==='SETUP')throw new Error('the passcode is not set in the script yet');
     if(j.error)throw new Error(j.message||j.error);
     if(j.savedCopy){let t='';try{t=localStorage.getItem(SYNC_KEY)}catch(e){}showData(j.data,`No internet · titles saved on ${when(t)}`,true)}
-    else{showData(j.data,`From Google Sheet · synced ${new Date().toLocaleString('en-IN')}`);$('passBox').hidden=true;
+    else{const got=new Set((j.data.checks||[]).map(c=>c.uid));vq=vq.filter(x=>!(x.sent&&got.has(x.uid)));vqKeep();
+      showData(j.data,`From Google Sheet · synced ${new Date().toLocaleString('en-IN')}`);$('passBox').hidden=true;
       try{localStorage.setItem(SYNC_KEY,Date.now())}catch(e){}
       saveCopy(j.data).catch(e=>console.warn('Offline copy not saved',e))}
   }catch(e){
@@ -1874,6 +1963,7 @@ async function loadLive(){
     else{$('src').textContent='Could not read the RoFR register: '+e.message+'. Check the internet connection and press Sync now.';apply(false)}
   }finally{loading=false}
 }
+vqKeep();
 setInterval(()=>{if(!document.hidden)loadLive()},10*60*1000);
 $('reload').onclick=()=>{skipped=false;loadLive()};
 loadLive();
