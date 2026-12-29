@@ -99,14 +99,14 @@ tbody tr:hover{background:#f7faf5}
 .pop img{max-width:220px;max-height:160px;border-radius:6px;display:block;margin-top:6px}
 .note{font-size:12.5px;color:var(--mute)}
 .chip[hidden]{display:none}
-.vstat{margin:0 0 6px;padding:6px 8px;border-radius:8px;background:#f1f3ee;font-size:13px}.vstat.ok{background:#e3f4e8}.vstat.bad{background:#fdebe7}.vstat ul{margin:3px 0;padding-left:17px}
-.vbtn{min-height:32px;padding:4px 10px;font-size:13px}td .vbtn{white-space:nowrap;background:#fff;color:var(--g2)}td .vbtn.ok{background:#1b8a43;border-color:#1b8a43;color:#fff}td .vbtn.bad{background:#d32f2f;border-color:#d32f2f;color:#fff}
+.vstat{margin:0 0 6px;padding:6px 8px;border-radius:8px;background:#f1f3ee;font-size:13px}.vstat.ok{background:#e3f4e8}.vstat.bad{background:#fdebe7}.vstat.enc{background:#fff0dc}.vstat ul{margin:3px 0;padding-left:17px}
+.vbtn{min-height:32px;padding:4px 10px;font-size:13px}td .vbtn{white-space:nowrap;background:#fff;color:var(--g2)}td .vbtn.ok{background:#1b8a43;border-color:#1b8a43;color:#fff}td .vbtn.bad{background:#d32f2f;border-color:#d32f2f;color:#fff}td .vbtn.enc{background:#d95f00;border-color:#d95f00;color:#fff}
 #verDlg{border:0;border-radius:12px;padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100vh - 20px);color:var(--ink);box-shadow:0 8px 40px #0007}#verDlg::backdrop{background:#0a2516b3}
 #verForm{padding:16px;display:grid;gap:12px}#verForm h2{margin:0;font-size:18px;color:var(--g2)}#verForm [hidden]{display:none}
 #verForm input[type=text],#verForm textarea{width:100%;font:inherit;font-size:16px;border:1px solid #cfd6cc;border-radius:7px;padding:8px}#verForm input[readonly]{background:#f1f3ee}
 #verForm fieldset{border:0;padding:0;margin:0}#verForm legend,#verForm .fl{font-weight:600;padding:0;margin-bottom:4px;display:block}
 .vpick{display:flex;flex-wrap:wrap;gap:8px}.vpick label{display:flex;align-items:center;gap:7px;border:1px solid #cfd6cc;border-radius:8px;padding:8px 12px;min-height:42px;cursor:pointer}.vpick input{flex:none;min-height:0;width:18px;height:18px;margin:0;accent-color:var(--g)}.vpick label:has(input:checked){border-color:var(--g);background:#e3f4e8;font-weight:600}
-.vstat.ok>b{color:#0b6b2e}.vstat.bad>b{color:#c0211a}#verRes{margin:0;padding:10px 12px;font-size:16px}#verRes.ok{border:2px solid #1b8a43}#verRes.bad{border:2px solid #d32f2f}
+.vstat.ok>b{color:#0b6b2e}.vstat.bad>b{color:#c0211a}.vstat.enc>b{color:#b54a00}#verRes{margin:0;padding:10px 12px;font-size:16px}#verRes.ok{border:2px solid #1b8a43}#verRes.bad{border:2px solid #d32f2f}#verRes.enc{border:2px solid #e06c00}
 #verPts{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:12px}#verErr{color:#a33;font-size:14px}#verErr:empty{display:none}.vend{display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:#fff;padding:10px 0 2px}
 .dq li{margin:3px 0}
 footer{text-align:center;color:var(--mute);font-size:12.5px;padding:18px}
@@ -278,9 +278,9 @@ function norm(r){
 }
 let ALL=[],F=[];
 const FILT=[['year','f_year'],['dist','f_dist'],['div','f_div'],['rng','f_rng'],['sec','f_sec'],['beat','f_beat'],['gp','f_gp'],['mandal','f_mandal'],['hab','f_hab'],['tribe','f_tribe'],['areaC','f_areaC'],['ageG','f_ageG'],['ver','f_ver']];
-/* the two results of a verification, in the same words everywhere: form, map, register, reports, CSV and the sheet */
-const VOK='Verified and found in order (Claim is eligible)',VBAD='Verified and claim is Not eligible';
-const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0]),ver:[VOK,VBAD,'Not verified']};
+/* the results of a verification, in the same words everywhere: form, map, register, reports, CSV and the sheet */
+const VOK='Verified and found in order (Claim is eligible)',VENC='Verified and found in order (Claim is eligible but encroachment)',VBAD='Verified and claim is Not eligible';
+const ORDER={areaC:AREA_C.map(a=>a[0]),ageG:AGE_G.map(a=>a[0]),ver:[VOK,VENC,VBAD,'Not verified']};
 
 /* ---------- map ---------- */
 const map=L.map('map',{preferCanvas:true,minZoom:3 /* without this, adding the Cartosat layer (from zoom 15) offline would zoom the map in */}).setView([16.28,78.75],10);
@@ -518,7 +518,7 @@ function drawCharts(){
 function drawKpis(){
   const area=F.reduce((s,r)=>s+r.area,0),n=F.length,hab=new Set(F.map(r=>r.hab)).size,ch=F.filter(r=>r.tribe==='ST Chenchu').length,la=F.filter(r=>r.tribe==='ST Lambada').length;
   const yrs=[...new Set(F.map(r=>r.year))].sort();
-  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders'],[fmt(F.filter(r=>r.chk).length),`Claims verified (${fmt(F.filter(r=>r.ver===VBAD).length)} not eligible)`]];
+  const k=[[fmt(n),'Titles (pattas) recognised'],[yrs.length>2?yrs[0]+'–'+yrs[yrs.length-1]:yrs.join(', ')||'–','Year(s) of recognition'],[fmt(area,2),'Total area (acres)'],[fmt(area*0.404686,2),'Total area (hectares)'],[n?fmt(area/n,2):'0','Average area per title (ac)'],[fmt(hab),'Habitations covered'],[fmt(new Set(F.map(r=>r.mandal)).size),'Mandals'],[fmt(ch),'ST Chenchu holders'],[fmt(la),'ST Lambada holders'],[fmt(F.filter(r=>r.chk).length),`Claims verified (${fmt(F.filter(r=>r.ver===VENC).length)} with encroachment, ${fmt(F.filter(r=>r.ver===VBAD).length)} not eligible)`]];
   $('kpis').innerHTML=$('kpis2').innerHTML=k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
@@ -680,20 +680,25 @@ function findDup(){const n=new Map();ALL.forEach(r=>n.set(r.id,(n.get(r.id)||0)+
 /* joins the newest verification to each record */
 function joinChecks(){const m=new Map();
   for(const c of [...CHECKS,...vq.map(q=>({...q,on:istText(q.at),wait:!q.sent}))]){const k=vkey(c.id,c.name),o=m.get(k);if(!o||String(c.on)>=String(o.on))m.set(k,c)}
-  ALL.forEach(r=>{const c=r.id?m.get(vkey(r.id,r.name)):null;r.chk=c||null;r.ver=!c?'Not verified':/^Verified and found in order/.test(c.result)?VOK:VBAD})}
+  ALL.forEach(r=>{const c=r.id?m.get(vkey(r.id,r.name)):null;r.chk=c||null;r.ver=!c?'Not verified':verOf(c)})}
+/* green: (a) and (b) Yes, (c) to (h) No. Orange: the same, but (h) Yes. Red: any wrong answer in (a) to (g). '' until every point is answered */
+const verCalc=get=>{const w=VPTS.filter(p=>get(p.k)===p.bad).map(p=>p.k);return VPTS.some(p=>!p.o.includes(get(p.k)))?'':!w.length?VOK:w.join()==='h'?VENC:VBAD};
+/* from the answers; entries of the first form can have points left out, so there the saved result counts */
+const verOf=c=>verCalc(k=>c[k])||(/^Verified and found in order/.test(c.result)?VOK:VBAD);
+/* class and sign of each result */
+const VLOOK={[VOK]:['ok','✓','Claim is eligible'],[VENC]:['enc','⚠','Eligible but encroachment'],[VBAD]:['bad','✗','Not eligible']};
 /* 'Post' in (b): entries of the first form, of 29.12.2026 */
 const verIssues=c=>VPTS.filter(p=>c[p.k]===p.bad||c[p.k]==='Post').map(p=>`(${p.k}) ${p.s}: ${c[p.k]}${p.k==='a'&&c.why?' – '+c.why:''}`);
 const vbtn=(r,t,cls='')=>r.id?`<button type="button" class="vbtn ${cls}" data-vk="${esc(vkey(r.id,r.name))}">${t}</button>`:'';
-const vcls=r=>r.ver===VBAD?'bad':r.chk?'ok':'';
-const verCell=r=>vbtn(r,r.chk?(r.ver===VOK?'✓ Claim is eligible':'✗ Not eligible'):'Verify',vcls(r));
-function verBox(r){const c=r.chk;return `<div class="vstat ${vcls(r)}">`+(c?`<b>${r.ver===VOK?'✓ ':'✗ '}${r.ver}</b>${r.ver===VOK?'':`<ul>${verIssues(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}${c.note?`<div>${esc(c.note)}</div>`:''}<div class="note">Verified by ${esc(c.by)} · ${esc(c.on)}${c.wait?' · waiting for internet':''}</div>`:'<b>Not verified yet</b> ')+vbtn(r,c?'Verify again':'Verify this claim')+'</div>'}
+const vcls=r=>r.chk?VLOOK[r.ver][0]:'';
+const verCell=r=>vbtn(r,r.chk?VLOOK[r.ver][1]+' '+VLOOK[r.ver][2]:'Verify',vcls(r));
+function verBox(r){const c=r.chk;return `<div class="vstat ${vcls(r)}">`+(c?`<b>${VLOOK[r.ver][1]} ${r.ver}</b>${r.ver===VOK?'':`<ul>${verIssues(c).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}${c.note?`<div>${esc(c.note)}</div>`:''}<div class="note">Verified by ${esc(c.by)} · ${esc(c.on)}${c.wait?' · waiting for internet':''}</div>`:'<b>Not verified yet</b> ')+vbtn(r,c?'Verify again':'Verify this claim')+'</div>'}
 /* the officer's name as registered in ATR-DBMS; an office login has none, so the name is typed */
 function officer(){try{return tidy((JSON.parse(localStorage.getItem('atrScope')||'null')||{}).name)}catch(e){return ''}}
 $('verPts').innerHTML='<div class="note">Answer all the points (a) to (h). The result comes from the answers.</div>'+VPTS.map(p=>`<fieldset><legend>(${p.k}) ${p.q}</legend><div class="vpick">${p.o.map(o=>`<label><input type="radio" name="v_${p.k}" value="${o}">${o}</label>`).join('')}</div>${p.k==='a'?'<label id="verWhyL" hidden><span class="fl" style="margin-top:8px">Reasons for not recommending</span><input type="text" id="verWhy" maxlength="300"></label>':''}</fieldset>`).join('');
 let verRec=null;const vval=n=>$('verForm').querySelector(`input[name="${n}"]:checked`)?.value||'';
-/* eligible only when (a) and (b) are Yes and (c) to (h) are No; '' until every point is answered */
-const verResult=()=>{const a=VPTS.map(p=>vval('v_'+p.k));return a.includes('')?'':VPTS.some((p,i)=>a[i]===p.bad)?VBAD:VOK};
-function verShow(){$('verErr').textContent='';$('verWhyL').hidden=vval('v_a')!=='No';const v=verResult(),b=$('verRes');b.hidden=!v;b.className='vstat '+(v===VOK?'ok':'bad');b.innerHTML=v?`<b>${v===VOK?'✓':'✗'} ${v}</b>`:''}
+const verResult=()=>verCalc(k=>vval('v_'+k));
+function verShow(){$('verErr').textContent='';$('verWhyL').hidden=vval('v_a')!=='No';const v=verResult(),b=$('verRes');b.hidden=!v;b.className='vstat '+(v?VLOOK[v][0]:'');b.innerHTML=v?`<b>${VLOOK[v][1]} ${v}</b>`:''}
 $('verForm').onchange=verShow;
 function openVerify(r){verRec=r;$('verForm').reset();$('verErr').textContent='';$('verSave').disabled=false;
   $('verWho').textContent=[r.name,'ROFR ID '+r.id,r.patta&&r.patta!=='-'?'Patta '+r.patta:'',fmt(r.area,2)+' acres',r.beat?'Beat '+r.beat.replace(/ beat$/i,''):''].filter(Boolean).join(' · ');
