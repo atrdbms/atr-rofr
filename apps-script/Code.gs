@@ -18,8 +18,9 @@
 const SHEET_ID = '13Km-9I035ix5Un9ob4tsLFg52CK0aGBa3WBLR8JQ96k';
 const SHEET_NAME = 'ROFR';
 const CHECK_NAME = 'Verification';
-/* The result is worked out from the points: (a) and (b) Yes and (c) to (h) No = eligible */
-const RESULT_OK = 'Verified and found in order (Claim is eligible)', RESULT_BAD = 'Verified and claim is Not eligible';
+/* The result is worked out from the points: (a) and (b) Yes and (c) to (h) No = eligible; the same but (h) Yes = eligible but encroachment; else not eligible */
+const RESULT_OK = 'Verified and found in order (Claim is eligible)', RESULT_ENC = 'Verified and found in order (Claim is eligible but encroachment)',
+  RESULT_BAD = 'Verified and claim is Not eligible';
 /* Headings of the tab "Verification", in the order of the columns, each with its short name in the page */
 const CHECK_COLS = [
   ['on', 'Verified on'], ['id', 'ROFR_ID'], ['name', 'Name'], ['father', 'Father_name'], ['patta', 'Patta_No'], ['division', 'Division'], ['range', 'Range'],
@@ -124,7 +125,8 @@ function verifyClaim_(q) {
   const keys = 'abcdefgh'.split('');
   keys.forEach(function (k) { e[k] = pick(q[k], ['Yes', 'No']); });
   if (keys.every(function (k) { return e[k]; })) {
-    e.result = keys.every(function (k) { return e[k] === (k === 'a' || k === 'b' ? 'Yes' : 'No'); }) ? RESULT_OK : RESULT_BAD;
+    const wrong = keys.filter(function (k) { return e[k] !== (k === 'a' || k === 'b' ? 'Yes' : 'No'); }).join('');
+    e.result = !wrong ? RESULT_OK : wrong === 'h' ? RESULT_ENC : RESULT_BAD;
   } else {
     // an entry made in the first form, where points could be left out, and still waiting on a phone
     const first = /^Verified and found (not )?in order \((Not e|E)ligible patta holder\)$/.exec(text(q.result, 100));
