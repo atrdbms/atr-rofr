@@ -92,6 +92,7 @@ tbody tr:hover{background:#f7faf5}
 .tabs button{background:#fff;color:var(--g2);font-weight:600}
 .tabs button.on{background:var(--g);color:#fff}
 .pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.comptname span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 13px/1.2 system-ui,sans-serif;color:#a8f6ff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000,0 1px 2px #000;pointer-events:none}
 .beatname span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11.5px/1.2 system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #7a0043,0 0 3px #7a0043,0 0 2px #000,0 1px 2px #000;pointer-events:none}
 .pop{font-size:13px;min-width:220px}
 .pop h3{margin:0 0 4px;font-size:15px;color:var(--g2)}
@@ -374,6 +375,24 @@ function drawBeatNames(){beatNames.clearLayers();if(map.getZoom()<12||!map.hasLa
   beatFill.eachLayer(p=>{if(vb.contains(p._centre))beatNames.addLayer(L.marker(p._centre,{interactive:false,keyboard:false,icon:L.divIcon({className:'beatname',html:`<span>${esc(p._attrs.Beat)}</span>`,iconSize:[0,0]})}))})}
 function stackAdmin(){if(map.hasLayer(beatL))beatLine.bringToBack();if(map.hasLayer(circleL))circleL.bringToBack();if(map.hasLayer(beatL))beatFill.bringToBack()}
 stackAdmin();drawBeatNames();map.on('moveend',drawBeatNames);
+/* compartment numbers, from zoom 13 (12 when the beat names are off) where they fit and always from zoom 15. When only a part of a compartment is on the screen, the number moves into that part. */
+function inkPoint(parts,S,N,W,E){let best=null;   // middle of the widest stretch inside the box, tried on 9 lines
+  for(const rings of parts){const ys=rings[0].map(p=>p[0]),lo=Math.max(S,ys.reduce((a,b)=>Math.min(a,b))),hi=Math.min(N,ys.reduce((a,b)=>Math.max(a,b)));if(lo>=hi)continue;
+    for(let k=1;k<10;k++){const y=lo+(hi-lo)*k/10,xs=[];
+      for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const [yi,xi]=r[i],[yj,xj]=r[j];if((yi>y)!==(yj>y))xs.push((xj-xi)*(y-yi)/(yj-yi)+xi)}
+      xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2){const a=Math.max(xs[i],W),b=Math.min(xs[i+1],E);if(b>a&&(!best||b-a>best.w))best={w:b-a,ll:[y,(a+b)/2]}}}}
+  return best}
+const COMPTS=circleL.getLayers().filter(p=>p._attrs.Compartment!=='0').map(p=>({no:p._attrs.Compartment,parts:p._ll,box:p.getBounds()}));
+const comptNames=L.layerGroup().addTo(map);
+function drawComptNames(){comptNames.clearLayers();const z=map.getZoom();if(z<(map.hasLayer(beatL)?13:12)||!map.hasLayer(circleL))return;
+  const v=map.getBounds().pad(-.04),S=v.getSouth(),N=v.getNorth(),W=v.getWest(),E=v.getEast(),px=map.getSize().x*.92/(E-W),taken=(map.hasLayer(beatL)?beatFill.getLayers().map(p=>p._centre):[]).map(c=>map.latLngToContainerPoint(c));
+  for(const c of COMPTS){if(!c.no||!v.intersects(c.box))continue;
+    c.at=c.at||inkPoint(c.parts,-90,90,-180,180);if(!c.at)continue;
+    const whole=v.contains(c.at.ll),p=whole?c.at:inkPoint(c.parts,S,N,W,E),text=(z>=14?'Compt. ':'')+c.no;
+    if(!p||p.w*px<text.length*7+6&&!(whole&&z>=15))continue;
+    const q=map.latLngToContainerPoint(p.ll),t=taken.find(t=>Math.abs(t.x-q.x)<text.length*4+40&&Math.abs(t.y-q.y)<14);   // a name is there: the number goes just under it
+    comptNames.addLayer(L.marker(p.ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'comptname',html:`<span${t?` style="top:${Math.round(t.y+14-q.y)}px"`:''}>${esc(text)}</span>`,iconSize:[0,0]})}))}}
+drawComptNames();map.on('moveend overlayadd overlayremove',drawComptNames);
 map.on('overlayadd',e=>{if(e.layer===circleL||e.layer===beatL)stackAdmin();if(e.layer===beatL)drawBeatNames()});
 const layer=L.layerGroup().addTo(map);lc.addOverlay(layer,'RoFR title points');const markers={};let lastPts=[],needFit=true;
 function doFit(){if(!needFit||$('v_map').hidden)return;map.invalidateSize();if(lastPts.length)map.fitBounds(lastPts,{padding:[30,30],maxZoom:16});needFit=false}
