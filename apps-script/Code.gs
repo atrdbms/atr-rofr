@@ -18,17 +18,19 @@
 const SHEET_ID = '13Km-9I035ix5Un9ob4tsLFg52CK0aGBa3WBLR8JQ96k';
 const SHEET_NAME = 'ROFR';
 const CHECK_NAME = 'Verification';
-/* The page gives the words of the result, with a note in brackets; "not in order" in them decides */
-const RESULT_OK = /^Verified and found in order\b/, RESULT_BAD = /^Verified and found not in order\b/;
+/* The result is worked out from the points: (a) and (b) Yes and (c) to (h) No = eligible */
+const RESULT_OK = 'Verified and found in order (Claim is eligible)', RESULT_BAD = 'Verified and claim is Not eligible';
 /* Headings of the tab "Verification", in the order of the columns, each with its short name in the page */
 const CHECK_COLS = [
   ['on', 'Verified on'], ['id', 'ROFR_ID'], ['name', 'Name'], ['father', 'Father_name'], ['patta', 'Patta_No'], ['division', 'Division'], ['range', 'Range'],
   ['section', 'Section'], ['beat', 'Beat'], ['by', 'Verified by'], ['result', 'Result'],
   ['a', '(a) Recommended by DFO during RoFR process'], ['why', '(a) Reasons for not recommending'],
-  ['b', '(b) Occupied RF area prior or post 13.12.2005'], ['c', '(c) Duplicate or overlapping with earlier claims'],
+  ['b', '(b) Occupied RF area prior to 13.12.2005'], ['c', '(c) Duplicate or overlapping with earlier claims'],
   ['d', '(d) Claim area manipulated for welfare schemes'], ['e', '(e) Falls in deemed forest'], ['f', '(f) Falls outside RF'],
   ['g', '(g) Falls in plantations raised by FD/FDC'], ['h', '(h) Encroachment beyond allotted area'],
   ['note', 'Remarks'], ['uid', 'Entry ID']];
+/* Headings of the first form (29.12.2026); the script changes them when it saves the next entry */
+const OLD_HEADS = { '(b) Occupied RF area prior or post 13.12.2005': '(b) Occupied RF area prior to 13.12.2005' };
 const MAX_WRONG = 15, WAIT_SECONDS = 600;
 
 function doGet(e) {
@@ -102,7 +104,7 @@ function rows_() {
 function checks_() {
   const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(CHECK_NAME);
   if (!sh || sh.getLastRow() < 2) return [];
-  const v = sh.getDataRange().getDisplayValues(), h = v[0].map(function (x) { return x.trim(); });
+  const v = sh.getDataRange().getDisplayValues(), h = v[0].map(head_);
   const send = ['on', 'id', 'name', 'by', 'result', 'a', 'why', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'note', 'uid'];
   return v.slice(1).map(function (r) {
     const o = {};
@@ -116,16 +118,21 @@ function verifyClaim_(q) {
   const text = function (v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); };
   const pick = function (v, list) { v = text(v, 60); return list.indexOf(v) >= 0 ? v : ''; };
   const bad = function (m) { return { error: 'BAD', message: m }; };
-  const e = { id: text(q.id, 40), by: text(q.by, 80), result: text(q.result, 100), note: text(q.note, 500), uid: text(q.uid, 40) };
+  const e = { id: text(q.id, 40), by: text(q.by, 80), note: text(q.note, 500), uid: text(q.uid, 40) };
   if (!e.id || !e.uid) return bad('The entry is not complete');
   if (!e.by) return bad('The name of the officer is missing');
-  if (!RESULT_OK.test(e.result) && !RESULT_BAD.test(e.result)) return bad('The result is missing');
-  if (RESULT_BAD.test(e.result)) {
-    'acdefgh'.split('').forEach(function (k) { e[k] = pick(q[k], ['Yes', 'No']); });
-    e.b = pick(q.b, ['Prior', 'Post']);
-    if (e.a === 'No') e.why = text(q.why, 300);
-    if (e.a !== 'No' && e.b !== 'Post' && !'cdefgh'.split('').some(function (k) { return e[k] === 'Yes'; })) return bad('No point is marked as not in order');
+  const keys = 'abcdefgh'.split('');
+  keys.forEach(function (k) { e[k] = pick(q[k], ['Yes', 'No']); });
+  if (keys.every(function (k) { return e[k]; })) {
+    e.result = keys.every(function (k) { return e[k] === (k === 'a' || k === 'b' ? 'Yes' : 'No'); }) ? RESULT_OK : RESULT_BAD;
+  } else {
+    // an entry made in the first form, where points could be left out, and still waiting on a phone
+    const first = /^Verified and found (not )?in order \((Not e|E)ligible patta holder\)$/.exec(text(q.result, 100));
+    if (!first) return bad('Every point (a) to (h) must be answered');
+    e.result = first[1] ? RESULT_BAD : RESULT_OK;
+    e.b = { Prior: 'Yes', Post: 'No' }[text(q.b, 10)] || '';
   }
+  if (e.a === 'No') e.why = text(q.why, 300);
   // the time on the phone (an entry can be sent later), but never in the future
   const at = Math.min(Number(q.at) || Date.now(), Date.now());
   e.on = Utilities.formatDate(new Date(at), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm');
@@ -151,7 +158,10 @@ function verifyClaim_(q) {
       sh.setFrozenRows(1);
     }
     // columns are found by their heading, so the office may move them or add its own
-    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map(function (x) { return x.trim(); });
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map(function (x, i) {
+      if (head_(x) !== x.trim()) sh.getRange(1, i + 1).setValue(head_(x));
+      return head_(x);
+    });
     const col = {};
     CHECK_COLS.forEach(function (c) { col[c[0]] = head.indexOf(c[1]); });
     const lost = CHECK_COLS.filter(function (c) { return col[c[0]] < 0; });
@@ -165,6 +175,8 @@ function verifyClaim_(q) {
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
+
+function head_(x) { x = x.trim(); return OLD_HEADS[x] || x; }
 
 /** Typed text must never be taken as a formula. */
 function safe_(v) { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
